@@ -17,5 +17,6 @@ milestones:
   - id: 261216-dve9y
     version: 0.44.0
     title: リリース候補版 1
+    done: true
 branchPattern: req/{id}-{slug}
 dataFormat: 2
