@@ -99,6 +99,17 @@ def execute(args, project):
     return True
 ```
 
+`execute()` の戻り値は `dbgear` CLI の終了コードになります。
+`False` を返すと失敗として終了コード 1、`True` または戻り値なし（`None`）は成功として 0 です。
+
+### 終了コード
+
+| 終了コード | 意味 |
+| --- | --- |
+| 0 | 成功（サブコマンドなしでヘルプを表示した場合を含む） |
+| 1 | 失敗（`apply` のオプションの組み合わせ誤り、プラグインの `execute()` が `False` を返した、未処理の例外） |
+| 2 | argparse が検出した引数の誤り（必須引数の不足・不明なオプションなど） |
+
 公式プラグインとして、ドキュメント・ER図生成の
 [dbgear-doc](https://pypi.org/project/dbgear-doc/) があります。
 

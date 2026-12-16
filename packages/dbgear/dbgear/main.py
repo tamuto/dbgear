@@ -4,6 +4,11 @@ from importlib.metadata import entry_points
 
 
 def execute():
+    """Run the dbgear CLI.
+
+    Returns the process exit code: 0 on success, 1 on failure.
+    The console script entry point passes it to ``sys.exit``.
+    """
     parser = ArgumentParser(
         prog='dbgear',
         description='database management tools'
@@ -88,7 +93,7 @@ def execute():
 
     if args.command is None:
         parser.print_help()
-        return
+        return 0
 
     # For other commands, load project and required modules
     from .models.project import Project
@@ -99,37 +104,37 @@ def execute():
     if args.command == 'apply':
         if not args.all and args.target is None:
             logging.error('please specify --target or --all')
-            return
+            return 1
 
         # Validate backup-key option
         if args.backup_key and not args.restore_only:
             logging.error('--backup-key can only be used with --restore-only')
-            return
+            return 1
 
         # Validate backup-key format
         if args.backup_key:
             import re
             if not re.match(r'^\d{14}$', args.backup_key):
                 logging.error('--backup-key must be in YYYYMMDDHHMMSS format')
-                return
+                return 1
 
         # Validate index-only option
         if args.index_only:
             if args.all:
                 logging.error('--index-only cannot be used with --all')
-                return
+                return 1
             if not args.target:
                 logging.error('--index-only requires --target to specify a table')
-                return
+                return 1
 
         # Validate restore-backup option
         if args.restore_backup:
             if args.all:
                 logging.error('--restore-backup cannot be used with --all')
-                return
+                return 1
             if not args.target:
                 logging.error('--restore-backup requires --target to specify a table')
-                return
+                return 1
 
         operations.apply(
             project,
@@ -146,8 +151,21 @@ def execute():
             args.restore_backup,
             args.dryrun
         )
+        return 0
 
     elif args.command in plugin_commands:
         # Execute plugin command
         plugin = plugin_commands[args.command]
-        plugin.execute(args, project)
+        result = plugin.execute(args, project)
+        # Only an explicit False is a failure; None keeps compatibility
+        # with plugins that do not return a value.
+        if result is False:
+            return 1
+        return 0
+
+    return 0
+
+
+if __name__ == '__main__':
+    import sys
+    sys.exit(execute())

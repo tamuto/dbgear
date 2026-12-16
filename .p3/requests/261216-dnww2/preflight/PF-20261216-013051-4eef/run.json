@@ -1,0 +1,254 @@
+{
+  "id": "PF-20261216-013051-4eef",
+  "requestId": "261216-dnww2",
+  "engine": "codex",
+  "status": "completed",
+  "startedAt": "2026-12-16T01:30:51.142Z",
+  "startedBy": "human:web",
+  "log": [
+    {
+      "kind": "info",
+      "text": "ChatGPT プラン（mutomob@gmail.com）で動かします",
+      "at": "2026-12-16T01:30:52.168Z"
+    },
+    {
+      "kind": "info",
+      "text": "パスの対応（Docker のホストから見たパス）:",
+      "at": "2026-12-16T01:30:52.184Z"
+    },
+    {
+      "kind": "info",
+      "text": "  参照先 dbgear → コンテナ /workspace/dbgear（codex.pathMap の対応あり。コンテナのマウントとも一致）",
+      "at": "2026-12-16T01:30:52.184Z"
+    },
+    {
+      "kind": "info",
+      "text": "  データ → コンテナ /data（codex.pathMap の対応あり。コンテナのマウントとも一致）",
+      "at": "2026-12-16T01:30:52.184Z"
+    },
+    {
+      "kind": "info",
+      "text": "コンテナのイメージを確かめています",
+      "at": "2026-12-16T01:30:52.184Z"
+    },
+    {
+      "kind": "info",
+      "text": "Codex codex-cli 0.177.4",
+      "at": "2026-12-16T01:30:52.885Z"
+    },
+    {
+      "kind": "info",
+      "text": "使用量: ChatGPT プランでは取得できません（上限に当たると失敗として知らせます）",
+      "at": "2026-12-16T01:30:53.384Z"
+    },
+    {
+      "kind": "info",
+      "text": "スレッドを立てました (model: gpt-6.3-astra)",
+      "at": "2026-12-16T01:30:55.408Z"
+    },
+    {
+      "kind": "message",
+      "text": "まずドキュメントを読み、CLI の終了経路と既存テストを確認します。関連する変更履歴もたどり、影響範囲をタスク案に反映します。",
+      "at": "2026-12-16T01:30:59.194Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc 'cd /workspace/dbgear; head -70 docs/index.md; head -60 README.md'",
+      "at": "2026-12-16T01:31:00.164Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; f=packages/dbgear/dbgear/main.py; grep -nE 'def |return|error|execute|args\\\\.|parse_args|help\\\\(' \"'$f |tail -65; grep -n main packages/dbgear/pyproject.toml; rg -n '\"'main.execute|from dbgear.main import|def execute\\\\(' packages |head -35; git -c safe.directory='*' log --follow --oneline -10 -- \"'$f'",
+      "at": "2026-12-16T01:31:03.522Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; head -29 packages/dbgear/dbgear/main.py; sed -n '65,98p;134,135p' packages/dbgear/dbgear/main.py; sed -n '88,110p' packages/dbgear/README.md; grep -nE 'return|schema.yaml' packages/dbgear-doc/dbgear_doc/command.py; ls packages/dbgear; rg --files |grep test_ |head; git -c safe.directory='*' blame -w -L 99,153 packages/dbgear/dbgear/main.py|grep -E 'return|plugin.execute'; git -c safe.directory='*' log --merges --oneline -5; rg -l 'restore-backup|index-only|plugin.execute' /data/requests -g '*.md'|head\"",
+      "at": "2026-12-16T01:31:09.707Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; sed -n '29,44p' packages/dbgear/dbgear/main.py; ls packages/dbgear/tests; grep test packages/dbgear/pyproject.toml; git -c safe.directory='*' show --format='%h %s' 5e79e91 b58852e ebb1ca1 cd4298f 5e1922e -- dbgear/main.py packages/dbgear/dbgear/main.py |grep -E '\"'^[0-9a-f]{7} |''^'\"\\\\+.*(error|plugin.execute)' ; ls /data/requests\"",
+      "at": "2026-12-16T01:31:14.298Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd /data/requests/261216-dnww2/preflight/PF-20261216-013051-4eef\nmkdir -p drafts ui\ncat > drafts/D1.md <<'EOF'\n---\nkey: D1\ntitle: apply の引数検証失敗とプラグインの False を CLI 終了コード 1 に反映する\nrepo: dbgear\nareas: [packages/dbgear/dbgear/main.py, packages/dbgear/tests, packages/dbgear/README.md]\ndependsOn: []\nacceptanceCriteria:\n  - apply で対象指定がない場合と --backup-key の用途違反・形式不正の各場合に既存のエラーを出して 1 で終了する。\n  - --index-only と --restore-backup のそれぞれで --all 併用時と --target に空文字を渡した場合に既存の該当エラーを出して 1 で終了する。\n  - 引数検証に失敗した全7経路で operations.apply は呼び出されない。\n  - プラグインの戻り値が False なら 1、True または None なら 0 で終了する。\n  - 正常な apply は 0 で終了し、サブコマンドなしではヘルプを表示して 0 で終了する。\n  - argparse が検出する引数エラーは終了コード 2 を保ち、未処理の通常例外は従来のトレースバックを伴って 1 で終了する。\n  - 終了コードの回帰テストを含めて packages/dbgear の poetry run task test が成功する。\ninclude: true\n---\n\n既存の検証順・ログ・例外伝播を維持し、失敗の7か所とプラグインの戻り値が \"'`is False` の場合だけ終了コード 1 を伝える。README のプラグイン例付近に戻り値と CLI 終了コードの対応を追記する。\n\nテストではプロジェクト読み込み、DB 適用、プラグイン探索を差し替え、コンソールスクリプト相当の `sys.exit(execute())` を子プロセスで検証できる。apply には deploy と env を渡す。形式不正には有効な対象と --restore-only を指定する。対象省略は最初の検証で止まるため、後段の対象必須エラーには --target の値に空文字を渡す。例外による 1 と区別できるよう、該当ログとトレースバックの有無も確認する。\n\n## 判断の根拠\n- dbgear:packages/dbgear/dbgear/main.py の execute で全対象経路が合流し、Project.load が検証に先行する。\n- dbgear:packages/dbgear/pyproject.toml の dbgear スクリプトと test タスクが実行・検証の入口となる。\n- dbgear:packages/dbgear-doc/dbgear_doc/command.py の execute はスキーマ欠落時に False を返す。\n- dbgear:packages/dbgear/README.md のプラグイン例は True を返す。\n\n## 未確認\n- 既存テストの実行結果は実装時に確認する。\nEOF\ncat > ui/index.json <<'\"'EOF'\n{\\\"needed\\\":false,\\\"reason\\\":\\\"CLI の終了コードとその説明のみが変わり、画面や表示内容の変更はない。\\\",\\\"targets\\\":[],\\\"items\\\":[]}\nEOF\npython - <<'PY'\nimport json\nmain='packages/dbgear/dbgear/main.py'\ndef ev(c,l,f=main,h=None):\n return dict(claim=c,kind='verified',repo='dbgear',file=f,location=l,**({'commit':h} if h else {}))\ne=[ev('CLI 適用とプラグイン拡張は公開機能である','特徴・パッケージ構成','README.md'),ev('ヘルプは読み込み前に戻り、検証は読み込み後に行う。空文字と対象省略で分岐が異なる','29–36、84–148'),ev('CLI は execute を直接指定し、テストは unittest で探索する','16行目、test タスク','packages/dbgear/pyproject.toml'),ev('プラグイン例は True を返すが失敗時の説明が例にない','プラグイン例 92–100','packages/dbgear/README.md'),ev('schema.yaml 欠落時は False、生成成功時は True を返す','44–57、197、213、229','packages/dbgear-doc/dbgear_doc/command.py')]\nfor h,l,c in [('5e79e91','100–102','対象指定の検証'),('b58852e','105–114','バックアップキーの2検証'),('ebb1ca1','117–123','インデックス指定の2検証'),('cd4298f','126–132','バックアップ復元指定の2検証')]:\n e.append(ev(c+'はエラー記録後に値なしで戻る',l,h=h))\ne.append(ev('プラグイン呼び出しは戻り値を使っていない','150–153',h='5e1922e'))\na=dict(summary='apply の引数検証7経路とプラグインが False を返す場合に、CLI が失敗を終了コード 1 で通知する。成功時や argparse の挙動を保ちながら CI の誤判定を防げるため、1件のタスクで実施を推奨する。',verdict='go',validity=dict(score=98,reasons=['現状はログに失敗が記録されても呼び出し元が成功と判定し得る。','戻り値のないプラグインの互換性を保ち、公式プラグインの失敗通知を利用できる。']),feasibility=dict(score=97,reasons=['対象は単一の CLI 関数に集約され、DB 処理やプラグイン側の変更は不要。','既存の unittest 探索に CLI テストを追加できる。']),risks=['単純な真偽判定では None も失敗になるため False との同一性で判定する。','Project.load の例外でも 1 になるため、終了コードだけの検証では別の失敗を見逃す。','対象を省略すると先頭の検証で止まり、後段の2経路を確認できない。'],questions=[],clarifications=[],areas=[main,'packages/dbgear/tests','packages/dbgear/README.md'],split=dict(decision='keep',estimatedTasks=1,reasons=['同じ CLI の終了規約と回帰テスト、説明を1つの PR で確認でき、別リリースは不要。']),evidence=e)\njson.dump(a,open('assessment.json','w'),ensure_ascii=False,indent=2)\nfor p in ['assessment.json','ui/index.json']:json.load(open(p))\nPY\nls drafts\"",
+      "at": "2026-12-16T01:31:49.526Z"
+    },
+    {
+      "kind": "message",
+      "text": "評価結果は **go（実施推奨）** です。失敗時の終了コードを 1 に統一する変更は既存の CLI 内で完結するため、回帰テストとドキュメント更新を含む1件のタスクにまとめました。\n\n`assessment.json`、`drafts/D1.md`、`ui/index.json` を指定先に保存しました。画面変更はなく、実装・テスト実行は行っていません。",
+      "at": "2026-12-16T01:31:54.621Z"
+    },
+    {
+      "kind": "info",
+      "text": "完了 (62.2s, 5 commands, 変更 0 files)",
+      "at": "2026-12-16T01:31:54.634Z"
+    }
+  ],
+  "scope": [
+    {
+      "name": "dbgear",
+      "mount": "dbgear",
+      "role": "本体",
+      "readFirst": true,
+      "status": "ok",
+      "history": {
+        "status": "ok"
+      }
+    }
+  ],
+  "ui": {
+    "status": "not_needed",
+    "needed": false,
+    "reason": "CLI の終了コードとその説明のみが変わり、画面や表示内容の変更はない。",
+    "targets": [],
+    "items": [],
+    "problems": []
+  },
+  "input": {
+    "title": "CLI の失敗時に終了コード 1 を返す",
+    "body": "## 背景\n\n`dbgear` CLI は失敗しても終了コード 0 で終わることがあり、CI やスクリプトから失敗を判別できない（コードレビューでの指摘）。\n\n- `packages/dbgear/dbgear/main.py` の `apply` の引数チェック（`--target` も `--all` も無い、`--backup-key` の誤用・形式不正、`--index-only` / `--restore-backup` の組み合わせ誤り）は `logging.error` を出して `return` するだけで、終了コードは 0 になる\n- プラグインコマンドの `plugin.execute(args, project)` の戻り値は無視されている。dbgear-doc の `execute()` は `schema.yaml` が無いときなどに `False` を返すが、終了コードは 0 になる\n- 例外で落ちた場合は Python が 1 を返している（これは今のまま）\n\n## 決めたこと\n\n- 失敗時の終了コードは **すべて 1** にする（引数の組み合わせの誤り・プラグインの失敗のどちらも）。種類ごとに分けない。argparse 自身が出す引数エラー（終了コード 2）はこれまでどおり変えない\n  - 理由: 呼び出し側は 0 か 0 以外かで判定できれば足り、区別を増やすより単純さを優先する\n- 範囲は **終了コードだけ**。例外の表示（トレースバック）の整形は行わない\n- プラグインの `execute()` が `False` を返したときを失敗として 1 にする。`True` と `None`（戻り値なし）は成功として 0 にする（戻り値を返さない既存プラグインとの互換のため）\n\n## 直す場所\n\n- `packages/dbgear/dbgear/main.py`: `execute()` が失敗時に終了コード 1 で終わるようにする（例: 失敗時に `sys.exit(1)`、または `execute()` が終了コードを返し、エントリポイント側で `sys.exit` する）\n- 必要ならドキュメント（`packages/dbgear/README.md` など）に終了コードの決まりを追記する\n\n## 完了条件\n\n- `apply` の引数チェックで失敗するすべての経路で、終了コードが 1 になる\n- プラグインの `execute()` が `False` を返すと終了コードが 1、`True` / `None` なら 0 になる\n- 正常に終わったとき・`dbgear` をサブコマンドなしで実行してヘルプを表示したときは、終了コードが 0 のまま\n- 上記を確かめるテストを追加し、既存のテストが通る",
+    "children": []
+  },
+  "before": "draft",
+  "owner": {
+    "instance": "3fa8290cd96ae721e87ae0e4",
+    "boot": "f93b25a1-faef-44cb-9e2b-b7e3c96b9e78",
+    "pidNs": "4026532434",
+    "pid": 7,
+    "start": "12069742"
+  },
+  "assessment": {
+    "summary": "apply の引数検証7経路とプラグインが False を返す場合に、CLI が失敗を終了コード 1 で通知する。成功時や argparse の挙動を保ちながら CI の誤判定を防げるため、1件のタスクで実施を推奨する。",
+    "verdict": "go",
+    "validity": {
+      "score": 98,
+      "reasons": [
+        "現状はログに失敗が記録されても呼び出し元が成功と判定し得る。",
+        "戻り値のないプラグインの互換性を保ち、公式プラグインの失敗通知を利用できる。"
+      ]
+    },
+    "feasibility": {
+      "score": 97,
+      "reasons": [
+        "対象は単一の CLI 関数に集約され、DB 処理やプラグイン側の変更は不要。",
+        "既存の unittest 探索に CLI テストを追加できる。"
+      ]
+    },
+    "risks": [
+      "単純な真偽判定では None も失敗になるため False との同一性で判定する。",
+      "Project.load の例外でも 1 になるため、終了コードだけの検証では別の失敗を見逃す。",
+      "対象を省略すると先頭の検証で止まり、後段の2経路を確認できない。"
+    ],
+    "questions": [],
+    "areas": [
+      "packages/dbgear/dbgear/main.py",
+      "packages/dbgear/tests",
+      "packages/dbgear/README.md"
+    ],
+    "evidence": [
+      {
+        "claim": "CLI 適用とプラグイン拡張は公開機能である",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "README.md",
+        "location": "特徴・パッケージ構成"
+      },
+      {
+        "claim": "ヘルプは読み込み前に戻り、検証は読み込み後に行う。空文字と対象省略で分岐が異なる",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "29–36、84–148"
+      },
+      {
+        "claim": "CLI は execute を直接指定し、テストは unittest で探索する",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/pyproject.toml",
+        "location": "16行目、test タスク"
+      },
+      {
+        "claim": "プラグイン例は True を返すが失敗時の説明が例にない",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/README.md",
+        "location": "プラグイン例 92–100"
+      },
+      {
+        "claim": "schema.yaml 欠落時は False、生成成功時は True を返す",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear-doc/dbgear_doc/command.py",
+        "location": "44–57、197、213、229"
+      },
+      {
+        "claim": "対象指定の検証はエラー記録後に値なしで戻る",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "100–102",
+        "commit": "5e79e91"
+      },
+      {
+        "claim": "バックアップキーの2検証はエラー記録後に値なしで戻る",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "105–114",
+        "commit": "b58852e"
+      },
+      {
+        "claim": "インデックス指定の2検証はエラー記録後に値なしで戻る",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "117–123",
+        "commit": "ebb1ca1"
+      },
+      {
+        "claim": "バックアップ復元指定の2検証はエラー記録後に値なしで戻る",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "126–132",
+        "commit": "cd4298f"
+      },
+      {
+        "claim": "プラグイン呼び出しは戻り値を使っていない",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "150–153",
+        "commit": "5e1922e"
+      }
+    ],
+    "split": {
+      "decision": "keep",
+      "estimatedTasks": 1,
+      "reasons": [
+        "同じ CLI の終了規約と回帰テスト、説明を1つの PR で確認でき、別リリースは不要。"
+      ]
+    }
+  },
+  "finishedAt": "2026-12-16T01:31:54.935Z",
+  "materialization": {
+    "created": {
+      "D1": "T001"
+    },
+    "done": true,
+    "workstreams": {
+      "add": {
+        "dbgear": {
+          "branch": "req/261216-dnww2-cli-1"
+        }
+      },
+      "noGit": []
+    }
+  },
+  "materialized": [
+    "T001"
+  ]
+}
