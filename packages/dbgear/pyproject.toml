@@ -1,47 +1,50 @@
-[tool.poetry]
+[project]
 name = "dbgear"
 version = "0.44.0"
 description = "Database management tools for initial data management"
-authors = ["tamuto <tamuto@infodb.jp>"]
+authors = [
+    {name = "tamuto", email = "tamuto@infodb.jp"}
+]
 readme = "README.md"
 license = "MIT"
-homepage = "https://github.com/tamuto/dbgear"
-repository = "https://github.com/tamuto/dbgear"
-
-packages = [
-    { include = "dbgear", from = "." }
+requires-python = ">=3.12,<4.0"
+dependencies = [
+    "pyyaml>=6.0,<7.0",
+    "sqlalchemy>=2.0.38,<3.0.0",
+    "pymysql>=1.1.1,<2.0.0",
+    "python-ulid>=2.5.0,<3.0.0",
+    "cryptography>=42.0.7,<43.0.0",
+    "pydantic>=2.0.0,<3.0.0",
+    "jinja2>=3.1.6,<4.0.0",
 ]
 
-[tool.poetry.scripts]
+[project.optional-dependencies]
+xlsx = ["openpyxl>=3.1.5,<4.0.0"]
+
+[project.urls]
+Homepage = "https://github.com/tamuto/dbgear"
+Repository = "https://github.com/tamuto/dbgear"
+
+[project.scripts]
 dbgear = "dbgear.main:execute"
 
-[tool.poetry.dependencies]
-python = "^3.12"
-pyyaml = "^6.0"
-sqlalchemy = "^2.0.38"
-pymysql = "^1.1.1"
-python-ulid = "^2.5.0"
-cryptography = "^42.0.7"
-pydantic = "^2.0.0"
-jinja2 = "^3.1.6"
-openpyxl = {version = "^3.1.5", optional = true}
+[dependency-groups]
+dev = [
+    "flake8>=7.3.0",
+    "usecases",
+    "dbgear-doc",
+]
 
-[tool.poetry.extras]
-xlsx = ["openpyxl"]
-
-[tool.poetry.group.dev.dependencies]
-taskipy = "^1.14.1"
-flake8 = "^7.3.0"
-usecases = {path = "../../etc/usecases"}
-dbgear-doc = {path = "../dbgear-doc", develop = true}
+[tool.uv.sources]
+usecases = { workspace = true }
+dbgear-doc = { workspace = true }
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
-[tool.taskipy.tasks]
-test = "poetry run python -m unittest discover tests/ -v"
-test-fast = "poetry run python -m unittest discover tests/ -k 'not slow'"
-lint = "poetry run flake8 dbgear/ tests/"
-clean = "rm -rf dist/ build/ *.egg-info/"
-cli = "poetry run dbgear"
+[tool.hatch.build.targets.wheel]
+packages = ["dbgear"]
+
+[tool.hatch.build.targets.sdist]
+include = ["dbgear", "README.md", "LICENSE"]

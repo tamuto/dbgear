@@ -1,0 +1,31 @@
+# uv workspace for DBGear development.
+# Run `uv sync` here to install every member and the dev dependencies.
+[project]
+name = "dbgear-workspace"
+version = "0.0.0"
+description = "Development workspace for DBGear (not published)"
+requires-python = ">=3.12,<4.0"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "dbgear[xlsx]",
+    "dbgear-doc",
+    "usecases",
+    "flake8>=7.3.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "packages/dbgear",
+    "packages/dbgear-doc",
+    "etc/usecases",
+]
+
+[tool.uv.sources]
+dbgear = { workspace = true }
+dbgear-doc = { workspace = true }
+usecases = { workspace = true }

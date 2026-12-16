@@ -154,17 +154,28 @@ schema_manager = import_schema('a5sql_mk2', 'path/to', 'schema.a5er', {'MAIN': '
 
 ## 開発
 
-各パッケージは Poetry で管理されています。
+開発ツールは [uv](https://docs.astral.sh/uv/) です。リポジトリ直下が uv のワークスペースで、
+`packages/dbgear`・`packages/dbgear-doc`・`etc/usecases` を 1 つの `uv.lock` で管理しています。
+Python の版は `.python-version`（3.12）で決まり、入っていなければ uv が取得します。
 
 ```bash
-cd packages/dbgear
-poetry install
+# 直下で全パッケージと開発用の依存を入れる
+uv sync
 
-# テスト実行
-poetry run task test
+# テスト実行（パッケージごと）
+cd packages/dbgear && uv run python -m unittest discover tests/ -v
+cd packages/dbgear-doc && uv run python -m unittest discover tests/ -v
 
 # Lint
-poetry run task lint
+uv run flake8 packages/dbgear/dbgear packages/dbgear/tests
+uv run flake8 packages/dbgear-doc/dbgear_doc packages/dbgear-doc/tests
+
+# CLI の実行
+uv run dbgear --project <folder> apply <deployment> <environment>
+
+# パッケージのビルド（dist/ に wheel と sdist）
+uv build --package dbgear
+uv build --package dbgear-doc
 ```
 
 ## ドキュメント
