@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.wait_to_start",
+  "value": {
+    "id": "V20261216013954559-vxcts5ae",
+    "at": "2026-12-16T01:39:54.550Z",
+    "value": 0.13,
+    "target": "261216-85yq1",
+    "milestone": "261216-dve9y",
+    "by": "ai:claude",
+    "recordedAt": "2026-12-16T01:39:54.559Z"
+  }
+}

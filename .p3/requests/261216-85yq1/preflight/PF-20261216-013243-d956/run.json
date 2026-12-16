@@ -329,5 +329,22 @@
       ]
     }
   },
-  "finishedAt": "2026-12-16T01:35:14.342Z"
+  "finishedAt": "2026-12-16T01:35:14.342Z",
+  "materialization": {
+    "created": {
+      "D1": "T001"
+    },
+    "done": true,
+    "workstreams": {
+      "add": {
+        "dbgear": {
+          "branch": "req/261216-85yq1-project-yaml"
+        }
+      },
+      "noGit": []
+    }
+  },
+  "materialized": [
+    "T001"
+  ]
 }

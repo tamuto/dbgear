@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.task.criteria.met_rate",
+  "value": {
+    "id": "V20261216014238907-jpyz3ngz",
+    "at": "2026-12-16T01:42:38.907Z",
+    "value": 85.71,
+    "target": "261216-85yq1/T001",
+    "milestone": "261216-dve9y",
+    "by": "ai:claude",
+    "recordedAt": "2026-12-16T01:42:38.907Z"
+  }
+}

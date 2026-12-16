@@ -36,6 +36,23 @@ dbgear --project <folder> apply <deployment> <environment> [options]
 パッチファイルによる選択的データ復元の仕様は
 [docs/spec_patch.md](https://github.com/tamuto/dbgear/blob/main/docs/spec_patch.md) を参照してください。
 
+### スキーマのファイルの場所
+
+スキーマは、既定ではプロジェクトのフォルダの `schema.yaml` から読みます。
+`project.yaml` の `schema` で、別の場所のファイルを指定できます。
+
+```yaml
+# project.yaml
+project_name: MyTestProject
+description: ...
+schema: ../../allesc/database/schema.yaml   # 絶対パスも可
+```
+
+相対パスは `project.yaml` のあるフォルダから解決します（カレントディレクトリには左右されません）。
+指定したファイルが無いときは、そのパスを示すエラーになります。
+環境ごとのスキーマ（`<環境>/schema.yaml`）の扱いは変わりません。
+詳しくは [docs/spec_project.md](https://github.com/tamuto/dbgear/blob/main/docs/spec_project.md) を参照してください。
+
 ## プログラムからの利用
 
 ```python
