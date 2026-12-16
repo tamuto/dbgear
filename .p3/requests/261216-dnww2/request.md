@@ -1,7 +1,7 @@
 ---
 id: 261216-dnww2
 title: CLI の失敗時に終了コード 1 を返す
-status: resolved
+status: done
 milestone: 261216-dve9y
 tags:
   - cli
@@ -15,10 +15,10 @@ workstreams:
     branch: req/261216-dnww2-cli-1
 lastPreflight: PF-20261216-013051-4eef
 workStartedAt: 2026-12-16T01:33:06.270Z
-rev: 7
+rev: 8
 createdAt: 2026-12-16T01:05:41.996Z
-updatedAt: 2026-12-16T01:35:50.149Z
-updatedBy: ai:claude
+updatedAt: 2026-12-16T03:12:20.550Z
+updatedBy: human:web
 ---
 
 ## 背景

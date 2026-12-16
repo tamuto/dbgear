@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.lead_time_done",
+  "value": {
+    "id": "V20261216031220587-kw005b0a",
+    "at": "2026-12-16T03:12:20.586Z",
+    "value": 0.1,
+    "target": "261216-d5td5",
+    "milestone": "261216-dve9y",
+    "by": "human:web",
+    "recordedAt": "2026-12-16T03:12:20.587Z"
+  }
+}

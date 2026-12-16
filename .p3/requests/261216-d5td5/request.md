@@ -1,7 +1,8 @@
 ---
 id: 261216-d5td5
 title: 開発ツールを poetry から uv に移行する
-status: resolved
+status: done
+milestone: 261216-dve9y
 tags:
   - tooling
 areas:
@@ -13,10 +14,10 @@ workstreams:
   dbgear:
     branch: req/261216-d5td5-poetry-uv
 workStartedAt: 2026-12-16T03:06:18.403Z
-rev: 4
+rev: 6
 createdAt: 2026-12-16T03:06:06.617Z
-updatedAt: 2026-12-16T03:08:09.150Z
-updatedBy: ai:claude
+updatedAt: 2026-12-16T03:12:20.583Z
+updatedBy: human:web
 ---
 
 ## 背景
