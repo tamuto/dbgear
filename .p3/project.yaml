@@ -1,0 +1,14 @@
+name: dbgear
+description: データベース定義管理用CLI
+repos:
+  dbgear:
+    role: 本体
+    readFirst: true
+    writable: true
+    map:
+      docs:
+        role: ドキュメント
+        entry: docs/index.md
+      README.md: ドキュメント
+branchPattern: req/{id}-{slug}
+dataFormat: 2
