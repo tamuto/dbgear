@@ -1,7 +1,7 @@
 ---
 id: 261216-85yq1
 title: project.yaml でスキーマのファイルの場所を指定できるようにする
-status: resolved
+status: done
 milestone: 261216-dve9y
 tags:
   - schema
@@ -21,10 +21,10 @@ workstreams:
     branch: req/261216-85yq1-project-yaml
 lastPreflight: PF-20261216-013243-d956
 workStartedAt: 2026-12-16T01:39:54.550Z
-rev: 7
+rev: 8
 createdAt: 2026-12-16T01:32:19.409Z
-updatedAt: 2026-12-16T01:42:46.308Z
-updatedBy: ai:claude
+updatedAt: 2026-12-16T03:12:20.571Z
+updatedBy: human:web
 ---
 
 ## 背景
