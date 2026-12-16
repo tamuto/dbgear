@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.task.criteria.unmet",
+  "value": {
+    "id": "V20261216014238901-90nhpsav",
+    "at": "2026-12-16T01:42:38.900Z",
+    "value": 0,
+    "target": "261216-85yq1/T001",
+    "milestone": "261216-dve9y",
+    "by": "ai:claude",
+    "recordedAt": "2026-12-16T01:42:38.901Z"
+  }
+}

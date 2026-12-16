@@ -1,6 +1,6 @@
 [project]
 name = "dbgear-doc"
-version = "0.8.0"
+version = "0.9.0"
 description = "Documentation generator plugin for DBGear"
 authors = [
     {name = "tamuto", email = "mutomob@gmail.com"}
@@ -9,7 +9,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12,<4.0"
 dependencies = [
-    "dbgear>=0.40.0",
+    "dbgear>=0.44.0",
     "in4viz>=0.7.0",
 ]
 

@@ -41,7 +41,7 @@ def execute(args, project):
     Returns:
         True if execution was successful, False otherwise.
     """
-    schema_path = Path(project.folder) / 'schema.yaml'
+    schema_path = Path(project.schema_path)
 
     if not schema_path.exists():
         logging.error(f'schema.yaml not found: {schema_path}')
@@ -50,9 +50,9 @@ def execute(args, project):
     if args.command == 'doc':
         return _execute_doc(args, schema_path)
     elif args.command == 'svg':
-        return _execute_svg(args, schema_path)
+        return _execute_svg(args, schema_path, project.folder)
     elif args.command == 'drawio':
-        return _execute_drawio(args, schema_path)
+        return _execute_drawio(args, schema_path, project.folder)
 
     return False
 
@@ -197,7 +197,7 @@ def _execute_doc(args, schema_path):
     return True
 
 
-def _execute_svg(args, schema_path):
+def _execute_svg(args, schema_path, project_path):
     """Execute the svg command."""
     center_tables = _resolve_center_tables(args)
     generate_svg(
@@ -208,12 +208,13 @@ def _execute_svg(args, schema_path):
         referenced_by_level=args.referenced_by_level,
         references_level=args.references_level,
         ideal_length_factor=args.ideal_length_factor,
+        project_path=project_path,
     )
     logging.info(f'Generated ER diagram: {args.output}')
     return True
 
 
-def _execute_drawio(args, schema_path):
+def _execute_drawio(args, schema_path, project_path):
     """Execute the drawio command."""
     center_tables = _resolve_center_tables(args)
     generate_drawio(
@@ -224,6 +225,7 @@ def _execute_drawio(args, schema_path):
         referenced_by_level=args.referenced_by_level,
         references_level=args.references_level,
         ideal_length_factor=args.ideal_length_factor,
+        project_path=project_path,
     )
     logging.info(f'Generated ER diagram: {args.output}')
     return True

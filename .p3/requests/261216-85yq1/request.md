@@ -1,18 +1,30 @@
 ---
 id: 261216-85yq1
 title: project.yaml でスキーマのファイルの場所を指定できるようにする
-status: reviewed
+status: resolved
 milestone: 261216-dve9y
 tags:
   - schema
 areas:
   - packages/dbgear
   - packages/dbgear-doc
+  - packages/dbgear/dbgear/models/project.py
+  - packages/dbgear-doc/dbgear_doc/command.py
+  - packages/dbgear-doc/pyproject.toml
+  - packages/dbgear/tests
+  - packages/dbgear-doc/tests
+  - packages/dbgear/README.md
+  - docs/spec_project.md
+  - docs/spec_schema.md
+workstreams:
+  dbgear:
+    branch: req/261216-85yq1-project-yaml
 lastPreflight: PF-20261216-013243-d956
-rev: 4
+workStartedAt: 2026-12-16T01:39:54.550Z
+rev: 7
 createdAt: 2026-12-16T01:32:19.409Z
-updatedAt: 2026-12-16T01:35:14.345Z
-updatedBy: human:web
+updatedAt: 2026-12-16T01:42:46.308Z
+updatedBy: ai:claude
 ---
 
 ## 背景

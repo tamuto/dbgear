@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.ai_work",
+  "value": {
+    "id": "V20261216014246316-891v9mb0",
+    "at": "2026-12-16T01:42:46.308Z",
+    "value": 0.05,
+    "target": "261216-85yq1",
+    "milestone": "261216-dve9y",
+    "by": "ai:claude",
+    "recordedAt": "2026-12-16T01:42:46.316Z"
+  }
+}

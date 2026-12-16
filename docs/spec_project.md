@@ -30,6 +30,9 @@ classDiagram
         +project_name : str
         +description : str
         +options : Options
+        +schema_file : str | None = None % alias=schema
+
+        +@ schema_path() str
 
         +load(folder: str) Project$
         +save()
@@ -56,3 +59,24 @@ description: Database initial data management
 options:
     create_foreign_key_constraints: true
 ```
+
+## スキーマのファイルの場所（`schema`）
+
+`schema` は任意の項目で、スキーマ定義ファイルの場所を指定します。
+別のリポジトリにあるスキーマをそのまま使い、環境とデータだけを手元のプロジェクトに置く場合などに使います。
+
+```yaml
+project_name: MyTestProject
+description: Test data for another repository's schema
+schema: ../../allesc/database/schema.yaml
+```
+
+- 書かないときは、今までどおり `<プロジェクトのフォルダ>/schema.yaml` を読みます。
+- 相対パスは **プロジェクトのフォルダ（`project.yaml` のあるフォルダ）から** 解決します。実行する場所（カレントディレクトリ）には左右されません。
+- 絶対パスも書けます（例: `schema: /srv/shared/database/schema.yaml`）。
+- 指定したファイルが無いときは、そのパスを示すエラーになります（プロジェクト直下に `schema.yaml` があっても、そちらは読みません）。
+- `apply` と dbgear-doc の `doc`・`svg`・`drawio` は、どれもこの場所のスキーマを使います。ER 図の設定（`diagram.yaml`）は、スキーマの場所ではなくプロジェクトのフォルダから読みます。
+- 環境ごとのスキーマ（`<環境>/schema.yaml`）の扱いは変わりません。プロジェクトのフォルダの下の環境ディレクトリから読みます。
+- `Project.save()` は `schema` を書いたとおりの文字列で保存します（解決後のパスには書き換えません）。
+- 指定は `project.yaml` だけで行い、CLI のオプションはありません。
+

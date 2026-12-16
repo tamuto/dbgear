@@ -35,6 +35,10 @@ dbgear --project path/to/project doc
 dbgear --project path/to/project doc -o ./documentation
 ```
 
+The schema is read from the location the project resolves: `<project>/schema.yaml` by default,
+or the file given by `schema` in `project.yaml` (relative paths are resolved from the project folder;
+requires dbgear 0.44.0 or later). `diagram.yaml` for `svg` / `drawio` is always read from the project folder.
+
 ### Programmatic Usage
 
 ```python
