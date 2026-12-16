@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "key": "p3.request.lead_time_resolved",
+  "value": {
+    "id": "V20261216030809157-p8p5fw88",
+    "at": "2026-12-16T03:08:09.156Z",
+    "value": 0.03,
+    "target": "261216-d5td5",
+    "by": "ai:claude",
+    "recordedAt": "2026-12-16T03:08:09.157Z"
+  }
+}

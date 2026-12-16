@@ -17,10 +17,20 @@ dbgear-doc generates Markdown documentation from DBGear database schema definiti
 pip install dbgear-doc
 ```
 
-Or with Poetry:
+Or with uv:
 
 ```bash
-poetry add dbgear-doc
+uv add dbgear-doc
+```
+
+## Development
+
+The repository root is a uv workspace. Run `uv sync` there, then:
+
+```bash
+cd packages/dbgear-doc
+uv run python -m unittest discover tests/ -v
+uv run flake8 dbgear_doc/ tests/
 ```
 
 ## Usage

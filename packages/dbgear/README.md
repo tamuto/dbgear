@@ -132,11 +132,13 @@ def execute(args, project):
 
 ## 開発
 
-```bash
-poetry install
+開発ツールは uv です（リポジトリ直下が uv のワークスペース。詳しくは[リポジトリのREADME](https://github.com/tamuto/dbgear#開発)）。
 
-poetry run task test    # テスト実行
-poetry run task lint    # flake8によるコードチェック
+```bash
+uv sync                                          # リポジトリ直下で実行
+cd packages/dbgear
+uv run python -m unittest discover tests/ -v     # テスト実行
+uv run flake8 dbgear/ tests/                     # flake8によるコードチェック
 ```
 
 ## ライセンス
