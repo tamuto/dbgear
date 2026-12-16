@@ -1,0 +1,180 @@
+{
+  "summary": "project.yaml の任意項目 schema で外部スキーマを共有し、テスト環境とデータを独立して管理できるようにする。Project にパス解決を集約し、apply と文書・図生成を一つの変更として進められる。",
+  "verdict": "go",
+  "validity": {
+    "score": 98,
+    "reasons": [
+      "コピーの更新漏れを防ぎ、環境別データ管理を維持できる。",
+      "プロジェクトごとに参照先を固定し、既存の配置も維持できる。"
+    ]
+  },
+  "feasibility": {
+    "score": 95,
+    "reasons": [
+      "apply は既に Project.schemas 経由で読み、生成側にも共通の入口がある。",
+      "保存用文字列と解決済みパスを分ければ共通の保存処理を使える。"
+    ]
+  },
+  "risks": [
+    "共通ローダーを例外化すると任意の環境スキーマまで必須になるため、明示指定の欠落は Project 側で検出する。",
+    "既定値は保存時に除外される。schema.yaml を既定値にすると同じ文字列の明示指定が消える。",
+    "図生成はスキーマの親から配色設定を探すため、外部参照時に README の構成とずれる。project_path を明示する。",
+    "プラグインの現行依存下限では新 API のない本体とも組み合わされる。",
+    "関連要望 261216-dnww2 の背景には False が無視されるとあるが、T001 の目標どおり現行 main.py は 1 を返す。現行動作を維持する。",
+    "ルート README の project.yaml 注記はバインディング・ルール・デプロイ先を挙げるが、現行 Project の明示項目は folder、project_name、description、options。設定例は現行モデルに合わせる。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/models/project.py",
+    "packages/dbgear-doc/dbgear_doc/command.py",
+    "packages/dbgear-doc/pyproject.toml",
+    "packages/dbgear/tests",
+    "packages/dbgear-doc/tests",
+    "packages/dbgear/README.md",
+    "docs/spec_project.md",
+    "docs/spec_schema.md"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "配布単位は二つだが、同じ設定を扱う本体と利用側の契約、互換性、テストを同一 PR で確認できる。独立した公開作業は含めない。"
+    ]
+  },
+  "evidence": [
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "README.md",
+      "location": "特徴・プロジェクト構成",
+      "claim": "環境別適用を行い、diagram.yaml はプロジェクト直下に置く。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "docs/index.md",
+      "location": "モデル仕様",
+      "claim": "プロジェクトとスキーマに個別の仕様がある。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "docs/spec_project.md",
+      "location": "クラス構成図・サンプル",
+      "claim": "モデルと設定例の更新対象。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "docs/spec_schema.md",
+      "location": "8–17行",
+      "claim": "ルート配置と任意の環境別配置を説明している。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/README.md",
+      "location": "45–53行",
+      "claim": "直接ロードの例に加えてプロジェクト設定の説明が必要。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/models/project.py",
+      "location": "Project.load・schemas・envs",
+      "claim": "旧 core/models から続く固定参照を環境探索から独立して変更できる。",
+      "commit": "460e484"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/models/project.py",
+      "location": "Project.save",
+      "claim": "保存は save_model に委譲する。",
+      "commit": "fe840f6"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/models/base.py",
+      "location": "BaseSchema",
+      "claim": "フィールド名と別名を利用できる。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/utils/fileio.py",
+      "location": "save_model",
+      "claim": "別名で出力し既定値と None を除外する。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/models/schema.py",
+      "location": "SchemaManager.load",
+      "claim": "欠落時に None を返す。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/models/environ.py",
+      "location": "63行",
+      "claim": "環境側も同じローダーを使う。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "apply 326行",
+      "claim": "両方の schemas を build_schema に渡す。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear-doc/dbgear_doc/command.py",
+      "location": "execute 44–55行",
+      "claim": "プラグイン再編で追加された固定参照と欠落判定は3コマンド共通。",
+      "commit": "5e1922e"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear-doc/dbgear_doc/command.py",
+      "location": "_register_doc_command・_execute_svg・_execute_drawio",
+      "claim": "--schema は名前用で、図生成に project_path を渡していない。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear-doc/dbgear_doc/er_diagram.py",
+      "location": "404–417行、455–468行",
+      "claim": "両形式とも project_path 省略時はスキーマの親を使う。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "execute の plugin_commands 分岐",
+      "claim": "False を終了コード 1 に変換する。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear-doc/pyproject.toml",
+      "location": "依存関係",
+      "claim": "dbgear>=0.40.0 を許容し開発時は隣のソースを使う。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/pyproject.toml",
+      "location": "version",
+      "claim": "本体は 0.43.0。"
+    },
+    {
+      "kind": "assumed",
+      "claim": "利用環境から外部ファイルを読み取れると仮定する。実際の配置と権限は調査対象外。"
+    }
+  ]
+}

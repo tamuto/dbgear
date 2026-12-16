@@ -10,5 +10,12 @@ repos:
         role: ドキュメント
         entry: docs/index.md
       README.md: ドキュメント
+milestones:
+  - id: 261216-he5nz
+    version: 1.0.0
+    title: 正式リリース版
+  - id: 261216-dve9y
+    version: 0.44.0
+    title: リリース候補版 1
 branchPattern: req/{id}-{slug}
 dataFormat: 2

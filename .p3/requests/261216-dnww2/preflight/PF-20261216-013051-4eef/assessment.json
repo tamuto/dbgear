@@ -1,0 +1,114 @@
+{
+  "summary": "apply の引数検証7経路とプラグインが False を返す場合に、CLI が失敗を終了コード 1 で通知する。成功時や argparse の挙動を保ちながら CI の誤判定を防げるため、1件のタスクで実施を推奨する。",
+  "verdict": "go",
+  "validity": {
+    "score": 98,
+    "reasons": [
+      "現状はログに失敗が記録されても呼び出し元が成功と判定し得る。",
+      "戻り値のないプラグインの互換性を保ち、公式プラグインの失敗通知を利用できる。"
+    ]
+  },
+  "feasibility": {
+    "score": 97,
+    "reasons": [
+      "対象は単一の CLI 関数に集約され、DB 処理やプラグイン側の変更は不要。",
+      "既存の unittest 探索に CLI テストを追加できる。"
+    ]
+  },
+  "risks": [
+    "単純な真偽判定では None も失敗になるため False との同一性で判定する。",
+    "Project.load の例外でも 1 になるため、終了コードだけの検証では別の失敗を見逃す。",
+    "対象を省略すると先頭の検証で止まり、後段の2経路を確認できない。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/main.py",
+    "packages/dbgear/tests",
+    "packages/dbgear/README.md"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "同じ CLI の終了規約と回帰テスト、説明を1つの PR で確認でき、別リリースは不要。"
+    ]
+  },
+  "evidence": [
+    {
+      "claim": "CLI 適用とプラグイン拡張は公開機能である",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "README.md",
+      "location": "特徴・パッケージ構成"
+    },
+    {
+      "claim": "ヘルプは読み込み前に戻り、検証は読み込み後に行う。空文字と対象省略で分岐が異なる",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "29–36、84–148"
+    },
+    {
+      "claim": "CLI は execute を直接指定し、テストは unittest で探索する",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/pyproject.toml",
+      "location": "16行目、test タスク"
+    },
+    {
+      "claim": "プラグイン例は True を返すが失敗時の説明が例にない",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/README.md",
+      "location": "プラグイン例 92–100"
+    },
+    {
+      "claim": "schema.yaml 欠落時は False、生成成功時は True を返す",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear-doc/dbgear_doc/command.py",
+      "location": "44–57、197、213、229"
+    },
+    {
+      "claim": "対象指定の検証はエラー記録後に値なしで戻る",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "100–102",
+      "commit": "5e79e91"
+    },
+    {
+      "claim": "バックアップキーの2検証はエラー記録後に値なしで戻る",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "105–114",
+      "commit": "b58852e"
+    },
+    {
+      "claim": "インデックス指定の2検証はエラー記録後に値なしで戻る",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "117–123",
+      "commit": "ebb1ca1"
+    },
+    {
+      "claim": "バックアップ復元指定の2検証はエラー記録後に値なしで戻る",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "126–132",
+      "commit": "cd4298f"
+    },
+    {
+      "claim": "プラグイン呼び出しは戻り値を使っていない",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/main.py",
+      "location": "150–153",
+      "commit": "5e1922e"
+    }
+  ]
+}
