@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.draft_adoption_rate",
+  "value": {
+    "id": "V20261231003615242-tmpzhf74",
+    "at": "2026-12-31T00:36:15.242Z",
+    "value": 100,
+    "target": "261231-ye1nj",
+    "milestone": "261231-8prc3",
+    "by": "human:web",
+    "recordedAt": "2026-12-31T00:36:15.242Z"
+  }
+}

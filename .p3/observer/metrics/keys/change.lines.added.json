@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "change.lines.added",
+  "name": "コミットごとの追加の行数",
+  "type": "number",
+  "unit": "行",
+  "aggregate": "avg",
+  "rev": 1,
+  "createdAt": "2026-12-31T00:40:12.884Z",
+  "createdBy": "ai:antigravity",
+  "updatedAt": "2026-12-31T00:40:12.884Z",
+  "updatedBy": "ai:antigravity"
+}

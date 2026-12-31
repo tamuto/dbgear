@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "change.lines.deleted",
+  "value": {
+    "id": "V20261231004017993-b96b6arf",
+    "at": "2026-12-31T00:39:47.000Z",
+    "value": 32,
+    "target": "261231-ye1nj",
+    "note": "commit 9950b7aa1be17274c4ab3f191a7353024d7c17b8 repo dbgear",
+    "by": "ai:antigravity",
+    "recordedAt": "2026-12-31T00:40:17.993Z"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "change.lines.deleted",
+  "name": "コミットごとの削除の行数",
+  "type": "number",
+  "unit": "行",
+  "aggregate": "avg",
+  "rev": 1,
+  "createdAt": "2026-12-31T00:40:13.088Z",
+  "createdBy": "ai:antigravity",
+  "updatedAt": "2026-12-31T00:40:13.088Z",
+  "updatedBy": "ai:antigravity"
+}
