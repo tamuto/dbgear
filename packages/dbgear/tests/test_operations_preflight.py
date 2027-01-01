@@ -67,9 +67,9 @@ class ProjectTestCase(unittest.TestCase):
         self.server.databases.add(database)
         self.server.objects |= {(database, 'table', name) for name in tables}
 
-    def apply(self, database=None, target=None, all=None, **options):
+    def apply(self, database=None, target=None, all=None, deploy='local', **options):
         with mock.patch.object(engine, 'get_connection', self.server.connect):
-            operations.apply(Project.load(self.folder), 'dev', database, target, all, 'local', **options)
+            operations.apply(Project.load(self.folder), 'dev', database, target, all, deploy, **options)
 
     def inserted(self):
         """(table, rows) of each INSERT of initial data, in order."""
