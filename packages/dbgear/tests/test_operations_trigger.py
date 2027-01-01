@@ -38,7 +38,7 @@ class TestAssociatedTriggers(unittest.TestCase):
             tables=[self.users, self.logs], views=[], procedures=[],
             triggers=[self.users_bi, self.users_au, self.logs_bi])
         mapping = types.SimpleNamespace(
-            instance_name='db', charset=None, collation=None, datamodels=[],
+            instance_name='db', charset=None, collation=None, datamodel_files=[],
             build_schema=lambda *_: schema)
         environ = types.SimpleNamespace(deployments={'local': 'url'}, databases=[mapping], schemas=None, settings={})
         self.project = types.SimpleNamespace(envs={'dev': environ}, schemas=None)

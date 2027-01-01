@@ -1,5 +1,9 @@
-from logging import getLogger
+import copy
+from dataclasses import dataclass, field
 from datetime import datetime
+from logging import getLogger
+from pathlib import PurePath
+from typing import Any
 
 from .dbio import engine
 from .dbio import database
@@ -8,6 +12,7 @@ from .dbio import view
 from .dbio import trigger
 from .dbio import procedure
 
+from .models.datamodel import DataModel
 from .models.project import Project
 from .models.mapping import Mapping
 from .models.schema import Schema
@@ -15,6 +20,24 @@ from .utils import const
 from .utils.variable import expand_variables
 
 logger = getLogger(__name__)
+
+
+class ApplyPreflightError(Exception):
+    """投入するデータに問題があり、データベースを変更する前に apply を止めた。"""
+
+
+@dataclass
+class PreparedSource:
+    """読み込みと変数の展開を終えたデータソース"""
+    filename: str
+    items: list[dict[str, Any]]
+
+
+@dataclass
+class PreparedModel:
+    """投入の対象に選ばれた datamodel"""
+    datamodel: DataModel
+    sources: list[PreparedSource] = field(default_factory=list)
 
 
 class Operation:
@@ -202,32 +225,88 @@ class Operation:
                 procedure.create(self.conn, map.instance_name, proc, dryrun=self.dryrun)
             self._plan_create(map.instance_name, kind, proc.procedure_name)
 
-    def insert_data(self, map: Mapping, schema: Schema, all: bool, target: str, no_restore: bool = False, patch_file: str = None, restore_backup: bool = False):
+    def prepare_data(self, map: Mapping, schema: Schema, all: str, target: str, problems: list[str]) -> list[PreparedModel]:
+        """投入するデータを、データベースに触れずに投入順で用意する。
+
+        問題があっても続けられるところまで調べ、見つけたものをすべて problems に足す。
+        """
+        def report(table_name: str, filename: str | None, reason: str, error: Exception | None = None):
+            place = f'{map.instance_name}.{table_name}' + (f' ({filename})' if filename else '')
+            cause = f': {type(error).__name__}: {error}' if error else ''
+            problems.append(f'{place}: {reason}{cause}')
+
+        models = []
+        for dm in self._select_datamodels(map, schema, all, target, report):
+            if dm.table_name not in schema.tables:
+                report(dm.table_name, None, 'table is not defined in the schema')
+
+            sources = []
+            try:
+                for ds in dm.get_datasources({**self.environ.settings}):
+                    sources.append(ds)
+            except Exception as e:
+                report(dm.table_name, None, 'failed to list data sources', e)
+
+            model = PreparedModel(dm)
+            for ds in sources:
+                filename = None
+                step = 'get the file name of'
+                try:
+                    filename = ds.filename
+                    step = 'load'
+                    ds.load()
+                    step = 'expand variables in'
+                    data = ds.data
+                    items = expand_variables(data, ds.settings)
+                    if items is data:
+                        # 投入までの間に、ほかのデータソースの読み込みで書き換えられないようにする。
+                        items = copy.deepcopy(items)
+                except Exception as e:
+                    report(dm.table_name, filename, f'failed to {step} the data source', e)
+                    continue
+                model.sources.append(PreparedSource(filename, items))
+            models.append(model)
+        return models
+
+    def _select_datamodels(self, map: Mapping, schema: Schema, all: str, target: str, report) -> list[DataModel]:
+        """投入の対象になる datamodel を投入順で返す。"""
+        datamodels = []
+        for filename in map.datamodel_files:
+            table_name = PurePath(filename).stem.partition('@')[2]
+            # 個別指定のときは、対象でない datamodel を読まない。
+            if not all and target != table_name:
+                continue
+            try:
+                datamodels.append(map.load_datamodel(filename))
+            except Exception as e:
+                report(table_name or '?', filename, 'failed to load the datamodel', e)
+
+        if not all:
+            return datamodels
+
+        # 全体指定時は依存関係を考慮した順序でデータ投入
+        from .utils.dependency import DependencyResolver
+        resolver = DependencyResolver()
+
+        # 依存関係の妥当性をチェック
+        for warning in resolver.validate_dependencies(datamodels, schema):
+            logger.warning(warning)
+
+        try:
+            datamodels = resolver.resolve_insertion_order(datamodels, schema)
+        except ValueError as e:
+            report('*', None, 'failed to resolve data insertion order', e)
+
+        # 手動モードは、全体指定時にはスキップする
+        return [dm for dm in datamodels if dm.sync_mode != const.SYNC_MODE_MANUAL]
+
+    def insert_data(
+            self, map: Mapping, schema: Schema, models: list[PreparedModel], target: str,
+            no_restore: bool = False, patch_file: str = None, restore_backup: bool = False):
+        """prepare_data で用意したデータを投入し、バックアップから復元する。"""
         if no_restore:
             # no_restore が指定されている場合は、初期データ投入もバックアップ復元もスキップ
             return
-
-        # データ投入の順序を決定
-        if all:
-            # 全体指定時は依存関係を考慮した順序でデータ投入
-            from .utils.dependency import DependencyResolver
-            resolver = DependencyResolver()
-
-            # 依存関係の妥当性をチェック
-            warnings = resolver.validate_dependencies(map.datamodels, schema)
-            for warning in warnings:
-                logger.warning(warning)
-
-            try:
-                ordered_datamodels = resolver.resolve_insertion_order(map.datamodels, schema)
-            except ValueError as e:
-                logger.error(f"Failed to resolve data insertion order: {e}")
-                raise
-
-            datamodels_to_process = ordered_datamodels
-        else:
-            # 個別指定時は従来通り
-            datamodels_to_process = map.datamodels
 
         def backup_exists(tbl):
             return self._exists(
@@ -238,24 +317,17 @@ class Operation:
         processed_tables = set()
 
         # データ投入処理
-        for dm in datamodels_to_process:
-            if dm.sync_mode == const.SYNC_MODE_MANUAL and all:
-                # 手動モードで全てで指定されている場合には、スキップする
-                continue
+        for model in models:
+            dm = model.datamodel
             # FIXME テーブルレイアウトが変わっている場合は、データの挿入ができない。
-            if not all and target != dm.table_name:
-                continue
             tbl = schema.tables[dm.table_name]
 
             # 処理済みとしてマーク
             processed_tables.add(dm.table_name)
 
-            base_settings = {**self.environ.settings}
-            for ds in dm.get_datasources(base_settings):
-                self._log(f'insert {ds.filename} to {map.instance_name}.{tbl.table_name}')
-                ds.load()
-                items = expand_variables(ds.data, ds.settings)
-                table.insert(self.conn, map.instance_name, tbl, items, dryrun=self.dryrun)
+            for source in model.sources:
+                self._log(f'insert {source.filename} to {map.instance_name}.{tbl.table_name}')
+                table.insert(self.conn, map.instance_name, tbl, source.items, dryrun=self.dryrun)
 
             if dm.sync_mode != const.SYNC_MODE_DROP_CREATE:
                 # 同期モードがdrop_create以外の場合は、データのリストアを行う。
@@ -392,17 +464,31 @@ def apply(
         logger.info("=== DRYRUN MODE: SQL statements will be printed but not executed ===")
 
     with Operation(project, env, database, deploy, backup_key, dryrun=dryrun) as op:
-        for map in op.environ.databases:
-            if database is not None and map.instance_name != database:
-                continue
+        # 定義の衝突と投入するデータの問題は、どのデータベースも変更しないうちに検出する。
+        targets = [
+            (map, map.build_schema(op.project.schemas, op.environ.schemas))
+            for map in op.environ.databases
+            if database is None or map.instance_name == database
+        ]
 
-            schema = map.build_schema(op.project.schemas, op.environ.schemas)
-
-            # index-only mode: recreate indexes only
-            if index_only:
+        # index-only mode: recreate indexes only
+        if index_only:
+            for map, schema in targets:
                 op.recreate_indexes_only(map, schema, target)
-            else:
-                # Normal mode: create database and tables
-                op.create_database(map, all)
-                op.create_table(map, schema, all, target, restore_only)
-                op.insert_data(map, schema, all, target, no_restore, patch, restore_backup)
+            return
+
+        problems = []
+        prepared = [
+            [] if no_restore else op.prepare_data(map, schema, all, target, problems)
+            for map, schema in targets
+        ]
+        if problems:
+            for problem in problems:
+                logger.error(f'preflight: {problem}')
+            raise ApplyPreflightError(f'{len(problems)} problem(s) found in the data to insert. No database was changed.')
+
+        # Normal mode: create database and tables
+        for (map, schema), models in zip(targets, prepared):
+            op.create_database(map, all)
+            op.create_table(map, schema, all, target, restore_only)
+            op.insert_data(map, schema, models, target, no_restore, patch, restore_backup)

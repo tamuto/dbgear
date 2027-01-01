@@ -98,18 +98,27 @@ class Mapping(BaseSchema):
         return self.tenant_name or self.name
 
     @property
-    def datamodels(self):
+    def datamodel_files(self):
+        """datamodel のファイル名（<スキーマ名>@<テーブル名>.yaml）を、中身を読まずに列挙する。"""
         for path in sorted(pathlib.Path(self.folder).glob(f'{self.environ}/{self.name}/*.yaml')):
             if path.name != '_mapping.yaml':
-                schema_name, table_name = path.stem.split('@')
-                yield DataModel.load(
-                    folder=self.folder,
-                    environ=self.environ,
-                    map_name=self.name,
-                    schema_name=schema_name,
-                    table_name=table_name,
-                    tenant_name=self.tenant_name,
-                )
+                yield path.name
+
+    def load_datamodel(self, filename: str) -> DataModel:
+        schema_name, table_name = pathlib.PurePath(filename).stem.split('@')
+        return DataModel.load(
+            folder=self.folder,
+            environ=self.environ,
+            map_name=self.name,
+            schema_name=schema_name,
+            table_name=table_name,
+            tenant_name=self.tenant_name,
+        )
+
+    @property
+    def datamodels(self):
+        for filename in self.datamodel_files:
+            yield self.load_datamodel(filename)
 
     def datamodel(self, schema_name: str, table_name: str) -> DataModel:
         # 直接指定の場合は、パスが存在するか確認する。
