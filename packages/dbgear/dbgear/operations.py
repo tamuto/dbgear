@@ -26,7 +26,7 @@ logger = getLogger(__name__)
 
 
 class ApplyPreflightError(Exception):
-    """投入するデータに問題があり、データベースを変更する前に apply を止めた。"""
+    """定義か投入するデータに問題があり、データベースを変更する前に apply を止めた。"""
 
 
 @dataclass
@@ -540,6 +540,23 @@ class Operation:
         engine.commit(self.conn, dryrun=self.dryrun)
 
 
+def _find_unsupported_definitions(schemas: list[tuple[Mapping, Schema]]) -> list[str]:
+    """MySQL で実行できないトリガーと Index の指定を、すべて返す。"""
+    problems = []
+    for map, schema in schemas:
+        for tr in schema.triggers:
+            if tr.timing.upper().split() == ['INSTEAD', 'OF']:
+                problems.append(f'{map.instance_name}: trigger {tr.trigger_name}: timing INSTEAD OF is not supported by MySQL')
+        for tbl in schema.tables:
+            for idx, index in enumerate(tbl.indexes):
+                if index.partial_condition:
+                    # 名前の無い Index は、適用するときに付ける名前で示す。
+                    name = index.index_name or f'{tbl.table_name}_IX{idx}'
+                    problems.append(
+                        f'{map.instance_name}: table {tbl.table_name}: index {name}: partial_condition is not supported by MySQL')
+    return problems
+
+
 def _recovery_state(
         op: Operation, targets, all: str, target: str, patch: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
     """同じ対象を今回のキーで復元してよいかを、今回の実行の記録だけから判断する。
@@ -656,12 +673,18 @@ def apply(
         logger.info("=== DRYRUN MODE: SQL statements will be printed but not executed ===")
 
     with Operation(project, env, database, deploy, backup_key, dryrun=dryrun) as op:
-        # 定義の衝突と投入するデータの問題は、どのデータベースも変更しないうちに検出する。
+        # 定義の衝突、MySQL で使えない指定、投入するデータの問題は、どのデータベースも変更しないうちに検出する。
         schemas = [
             (map, map.build_schema(op.project.schemas, op.environ.schemas))
             for map in op.environ.databases
             if database is None or map.instance_name == database
         ]
+        unsupported = _find_unsupported_definitions(schemas)
+        if unsupported:
+            raise ApplyPreflightError('\n'.join([
+                f'{len(unsupported)} definition(s) not supported by MySQL. No database was changed.',
+                *unsupported,
+            ]))
         problems = []
         targets = [
             (map, schema, [] if index_only or no_restore else op.prepare_data(map, schema, all, target, problems))

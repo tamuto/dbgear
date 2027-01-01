@@ -394,6 +394,33 @@ classDiagram
     TriggerManager -- Trigger
 ````
 
+## MySQL に適用するときの変換と制限
+
+`apply` は MySQL 向けに SQL を生成します。MySQL の構文に無い指定は、次のように扱います。
+
+| 指定 | 扱い |
+|------|------|
+| トリガーの `condition` | `WHEN` 句が無いので、本体を `IF` で囲みます |
+| トリガーの `timing: INSTEAD OF` | 使えません。エラーになります（`BEFORE` / `AFTER` を指定します） |
+| Index の `partial_condition` | 部分インデックスが無いので使えません。エラーになります |
+
+`condition` のあるトリガーは、次の SQL になります。`body` の末尾に `;` が無ければ補います。`condition` が無いトリガーの `body` は、そのまま出力します。
+
+```sql
+CREATE TRIGGER env.trigger_name
+BEFORE INSERT ON env.table_name
+FOR EACH ROW
+BEGIN
+  IF (<condition>) THEN
+    <body>
+  END IF;
+END
+```
+
+使えない指定は、`apply` がデータベースを変更する前に確かめ、該当するトリガー・Index をすべて示して止まります。
+確認の対象は、適用するデータベースのスキーマ全体です。`--target` で指定していないテーブルやトリガーも含みます。
+`--database` で対象から外したデータベースは確認しません。
+
 ## サンプル
 
 ```yaml

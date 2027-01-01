@@ -46,7 +46,9 @@ class TestTriggerOperations(unittest.TestCase):
     def test_create_trigger(self, mock_template_engine, mock_engine):
         """Test trigger creation."""
         # Setup mocks
-        expected_sql = "CREATE TRIGGER audit_trigger AFTER INSERT ON testdb.users FOR EACH ROW WHEN (NEW.status = \"active\") INSERT INTO audit_log..."
+        expected_sql = (
+            "CREATE TRIGGER audit_trigger AFTER INSERT ON testdb.users FOR EACH ROW "
+            "BEGIN IF (NEW.status = \"active\") THEN INSERT INTO audit_log...; END IF; END")
         mock_template_engine.render.return_value = expected_sql
 
         # Execute

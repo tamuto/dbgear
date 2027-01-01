@@ -189,9 +189,16 @@ CREATE TRIGGER {{ env }}.{{ trigger.trigger_name }}
 {{ trigger.timing }} {{ trigger.event }} ON {{ env }}.{{ trigger.table_name }}
 FOR EACH ROW
 {% if trigger.condition %}
-WHEN ({{ trigger.condition }})
-{% endif -%}
+{# MySQL には WHEN 句が無いので、本体を IF で囲む #}
+{% set body = trigger.body.rstrip() %}
+BEGIN
+  IF ({{ trigger.condition }}) THEN
+    {{ body }}{{ '' if body.endswith(';') else ';' }}
+  END IF;
+END
+{%- else %}
 {{ trigger.body }}
+{%- endif %}
 """
 
 # DROP TRIGGER template
