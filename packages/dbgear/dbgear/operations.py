@@ -261,8 +261,9 @@ class Operation:
             if self.database is not None and map.instance_name != self.database:
                 continue
 
-            self.create_database(map, 'drop')
+            # 定義の衝突は、データベースを作り直す前に検出する。
             schema = map.build_schema(self.project.schemas, self.environ.schemas)
+            self.create_database(map, 'drop')
             self.create_table(map, schema, all, None)
 
     def require(self, database: str, schema_name: str, table_name: str):

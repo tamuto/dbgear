@@ -7,6 +7,7 @@ from .base import BaseSchema
 from .schema import Schema
 from .schema import SchemaManager
 from .datamodel import DataModel
+from .exceptions import DBGearEntityExistsError
 from .exceptions import DBGearEntityNotFoundError
 from .exceptions import DBGearEntityRemovalError
 from ..utils.fileio import save_model
@@ -66,12 +67,31 @@ class Mapping(BaseSchema):
 
     def build_schema(self, project_schema: SchemaManager, environ_schema: SchemaManager | None) -> Schema:
         schema = Schema(name=self.name)
+        # 定義の種類と名前ごとに、どのスキーマ名から来たかを記録する。
+        origins: dict[tuple[str, str], str] = {}
         for name in self.schemas:
             if name in project_schema:
-                schema.merge(project_schema[name])
+                self._merge_schema(schema, project_schema[name], name, origins)
             if environ_schema is not None and name in environ_schema:
-                schema.merge(environ_schema[name])
+                self._merge_schema(schema, environ_schema[name], name, origins)
         return schema
+
+    def _merge_schema(self, schema: Schema, other: Schema, schema_name: str, origins: dict[tuple[str, str], str]):
+        """別のスキーマ名の定義と名前が衝突しないことを確かめてから合成する。同じスキーマ名どうしは上書きする。"""
+        definitions = (
+            ('table', other.tables_),
+            ('view', other.views_),
+            ('trigger', other.triggers_),
+            ('procedure', other.procedures_),
+        )
+        for kind, items in definitions:
+            for key in items:
+                origin = origins.setdefault((kind, key), schema_name)
+                if origin != schema_name:
+                    raise DBGearEntityExistsError(
+                        f"Mapping '{self.name}': {kind} '{key}' is defined in both schema '{origin}' and schema '{schema_name}'"
+                    )
+        schema.merge(other)
 
     @property
     def instance_name(self) -> str:
