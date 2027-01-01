@@ -1,5 +1,11 @@
-from logging import getLogger
+import copy
+import shlex
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime
+from logging import getLogger
+from pathlib import PurePath
+from typing import Any
 
 from .dbio import engine
 from .dbio import database
@@ -8,13 +14,75 @@ from .dbio import view
 from .dbio import trigger
 from .dbio import procedure
 
+from .models.datamodel import DataModel
 from .models.project import Project
 from .models.mapping import Mapping
 from .models.schema import Schema
+from .models.table import Table
 from .utils import const
 from .utils.variable import expand_variables
 
 logger = getLogger(__name__)
+
+
+class ApplyPreflightError(Exception):
+    """投入するデータに問題があり、データベースを変更する前に apply を止めた。"""
+
+
+@dataclass
+class PreparedSource:
+    """読み込みと変数の展開を終えたデータソース"""
+    filename: str
+    items: list[dict[str, Any]]
+
+
+@dataclass
+class PreparedModel:
+    """投入の対象に選ばれた datamodel"""
+    datamodel: DataModel
+    sources: list[PreparedSource] = field(default_factory=list)
+
+
+@dataclass
+class TableProgress:
+    """今回の実行でテーブルをどこまで処理したか"""
+    step: str | None = None  # 最後に始めた作り直しの手順: backup, drop, create。終えたら done
+    backed_up: bool = False
+    written: bool = False  # 投入か復元を確定した。確定したか分からない場合も含む
+
+
+class TrackedConnection:
+    """サーバーに残る変更をしたかを記録する接続"""
+
+    def __init__(self, conn):
+        self._conn = conn
+        self._uncommitted = False
+        self.changed = False
+        self.write_commits = 0
+
+    def __getattr__(self, name):
+        return getattr(self._conn, name)
+
+    def execute(self, clause, params=None):
+        words = clause.text.upper().split(maxsplit=2)
+        if words[:2] == ['DROP', 'DATABASE']:
+            # 失敗しても、一部のテーブルが消えていることがある。
+            self.changed = True
+        result = self._conn.execute(clause, params)
+        if words[0] in ('INSERT', 'REPLACE'):
+            self._uncommitted = True
+        elif words[0] not in ('SELECT', 'SHOW'):
+            # DDL は MySQL が暗黙に確定する。
+            self.changed = True
+        return result
+
+    def commit(self):
+        if self._uncommitted:
+            # 応答を受け取れずに失敗しても、サーバーでは確定していることがある。
+            self.changed = True
+            self.write_commits += 1
+        self._conn.commit()
+        self._uncommitted = False
 
 
 class Operation:
@@ -35,6 +103,9 @@ class Operation:
         self._emptied: set[str] = set()
         # 削除を出力したテーブル (データベース名, テーブル名)
         self._dropped_tables: set[tuple[str, str]] = set()
+        # 失敗したときに、復元できるかを判断するための記録。キーは (データベース名, テーブル名)
+        self.progress: dict[tuple[str, str], TableProgress] = {}
+        self._tracker: TrackedConnection | None = None
 
     def __enter__(self):
         return self
@@ -91,6 +162,34 @@ class Operation:
             if key[:2] == (database_name, 'trigger') and value == table_name:
                 self._planned[key] = False
 
+    def track_changes(self):
+        """以後の変更を記録する。dryrun は変更しないので記録しない。"""
+        if not self.dryrun:
+            self.conn = self._tracker = TrackedConnection(self.conn)
+
+    @property
+    def changed(self) -> bool:
+        return self._tracker is not None and self._tracker.changed
+
+    def _table_progress(self, database_name: str, table_name: str) -> TableProgress:
+        return self.progress.setdefault((database_name, table_name), TableProgress())
+
+    @contextmanager
+    def _record_writes(self, database_name: str, tbl: Table):
+        """この間に行の変更を確定したら、テーブルの記録に残す。"""
+        progress = self._table_progress(database_name, tbl.table_name)
+        commits = self._tracker.write_commits if self._tracker else 0
+        try:
+            yield
+        except BaseException:
+            if tbl.mysql_options and tbl.mysql_options.engine.upper() != 'INNODB':
+                # トランザクションの無いエンジンでは、失敗した文の行が残っていることがある。
+                progress.written = True
+            raise
+        finally:
+            if self._tracker and self._tracker.write_commits != commits:
+                progress.written = True
+
     def create_database(self, map: Mapping, all: str):
         # Get charset and collation from mapping, or use defaults
         charset = map.charset or 'utf8mb4'
@@ -124,21 +223,27 @@ class Operation:
         for tbl in schema.tables:
             if not all and target != tbl.table_name:
                 continue
+            progress = self._table_progress(map.instance_name, tbl.table_name)
             # テーブルが存在しない場合は作成する。
             if not self._exists(map.instance_name, 'table', tbl.table_name, lambda: table.is_exist(self.conn, map.instance_name, tbl)):
                 self._log(f'table {map.instance_name}.{tbl.table_name} was created.')
+                progress.step = 'create'
                 table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
                 self._plan_create(map.instance_name, 'table', tbl.table_name)
                 action = 'create'
             else:
                 # データのバックアップ
                 self._log(f'backup {map.instance_name}.{tbl.table_name}')
+                progress.step = 'backup'
                 table.backup(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
+                progress.backed_up = True
                 self._plan_create(map.instance_name, 'backup', f'bak_{tbl.table_name}_{self.ymd}')
                 # テーブルの再作成
                 self._log(f'drop & create table {map.instance_name}.{tbl.table_name}')
+                progress.step = 'drop'
                 table.drop(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
                 self._plan_drop_table(map.instance_name, tbl.table_name)
+                progress.step = 'create'
                 table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
                 self._plan_create(map.instance_name, 'table', tbl.table_name)
                 action = 'recreate'
@@ -155,6 +260,7 @@ class Operation:
                     self._plan_create(map.instance_name, 'trigger', tr.trigger_name, tr.table_name)
                     # 作成済みとして記録
                     recreated_triggers.add(tr.trigger_name)
+            progress.step = 'done'
 
         for vw in schema.views:
             if not all and target != vw.view_name:
@@ -202,32 +308,88 @@ class Operation:
                 procedure.create(self.conn, map.instance_name, proc, dryrun=self.dryrun)
             self._plan_create(map.instance_name, kind, proc.procedure_name)
 
-    def insert_data(self, map: Mapping, schema: Schema, all: bool, target: str, no_restore: bool = False, patch_file: str = None, restore_backup: bool = False):
+    def prepare_data(self, map: Mapping, schema: Schema, all: str, target: str, problems: list[str]) -> list[PreparedModel]:
+        """投入するデータを、データベースに触れずに投入順で用意する。
+
+        問題があっても続けられるところまで調べ、見つけたものをすべて problems に足す。
+        """
+        def report(table_name: str, filename: str | None, reason: str, error: Exception | None = None):
+            place = f'{map.instance_name}.{table_name}' + (f' ({filename})' if filename else '')
+            cause = f': {type(error).__name__}: {error}' if error else ''
+            problems.append(f'{place}: {reason}{cause}')
+
+        models = []
+        for dm in self._select_datamodels(map, schema, all, target, report):
+            if dm.table_name not in schema.tables:
+                report(dm.table_name, None, 'table is not defined in the schema')
+
+            sources = []
+            try:
+                for ds in dm.get_datasources({**self.environ.settings}):
+                    sources.append(ds)
+            except Exception as e:
+                report(dm.table_name, None, 'failed to list data sources', e)
+
+            model = PreparedModel(dm)
+            for ds in sources:
+                filename = None
+                step = 'get the file name of'
+                try:
+                    filename = ds.filename
+                    step = 'load'
+                    ds.load()
+                    step = 'expand variables in'
+                    data = ds.data
+                    items = expand_variables(data, ds.settings)
+                    if items is data:
+                        # 投入までの間に、ほかのデータソースの読み込みで書き換えられないようにする。
+                        items = copy.deepcopy(items)
+                except Exception as e:
+                    report(dm.table_name, filename, f'failed to {step} the data source', e)
+                    continue
+                model.sources.append(PreparedSource(filename, items))
+            models.append(model)
+        return models
+
+    def _select_datamodels(self, map: Mapping, schema: Schema, all: str, target: str, report) -> list[DataModel]:
+        """投入の対象になる datamodel を投入順で返す。"""
+        datamodels = []
+        for filename in map.datamodel_files:
+            table_name = PurePath(filename).stem.partition('@')[2]
+            # 個別指定のときは、対象でない datamodel を読まない。
+            if not all and target != table_name:
+                continue
+            try:
+                datamodels.append(map.load_datamodel(filename))
+            except Exception as e:
+                report(table_name or '?', filename, 'failed to load the datamodel', e)
+
+        if not all:
+            return datamodels
+
+        # 全体指定時は依存関係を考慮した順序でデータ投入
+        from .utils.dependency import DependencyResolver
+        resolver = DependencyResolver()
+
+        # 依存関係の妥当性をチェック
+        for warning in resolver.validate_dependencies(datamodels, schema):
+            logger.warning(warning)
+
+        try:
+            datamodels = resolver.resolve_insertion_order(datamodels, schema)
+        except ValueError as e:
+            report('*', None, 'failed to resolve data insertion order', e)
+
+        # 手動モードは、全体指定時にはスキップする
+        return [dm for dm in datamodels if dm.sync_mode != const.SYNC_MODE_MANUAL]
+
+    def insert_data(
+            self, map: Mapping, schema: Schema, models: list[PreparedModel], target: str,
+            no_restore: bool = False, patch_file: str = None, restore_backup: bool = False):
+        """prepare_data で用意したデータを投入し、バックアップから復元する。"""
         if no_restore:
             # no_restore が指定されている場合は、初期データ投入もバックアップ復元もスキップ
             return
-
-        # データ投入の順序を決定
-        if all:
-            # 全体指定時は依存関係を考慮した順序でデータ投入
-            from .utils.dependency import DependencyResolver
-            resolver = DependencyResolver()
-
-            # 依存関係の妥当性をチェック
-            warnings = resolver.validate_dependencies(map.datamodels, schema)
-            for warning in warnings:
-                logger.warning(warning)
-
-            try:
-                ordered_datamodels = resolver.resolve_insertion_order(map.datamodels, schema)
-            except ValueError as e:
-                logger.error(f"Failed to resolve data insertion order: {e}")
-                raise
-
-            datamodels_to_process = ordered_datamodels
-        else:
-            # 個別指定時は従来通り
-            datamodels_to_process = map.datamodels
 
         def backup_exists(tbl):
             return self._exists(
@@ -238,42 +400,36 @@ class Operation:
         processed_tables = set()
 
         # データ投入処理
-        for dm in datamodels_to_process:
-            if dm.sync_mode == const.SYNC_MODE_MANUAL and all:
-                # 手動モードで全てで指定されている場合には、スキップする
-                continue
+        for model in models:
+            dm = model.datamodel
             # FIXME テーブルレイアウトが変わっている場合は、データの挿入ができない。
-            if not all and target != dm.table_name:
-                continue
             tbl = schema.tables[dm.table_name]
 
             # 処理済みとしてマーク
             processed_tables.add(dm.table_name)
 
-            base_settings = {**self.environ.settings}
-            for ds in dm.get_datasources(base_settings):
-                self._log(f'insert {ds.filename} to {map.instance_name}.{tbl.table_name}')
-                ds.load()
-                items = expand_variables(ds.data, ds.settings)
-                table.insert(self.conn, map.instance_name, tbl, items, dryrun=self.dryrun)
+            with self._record_writes(map.instance_name, tbl):
+                for source in model.sources:
+                    self._log(f'insert {source.filename} to {map.instance_name}.{tbl.table_name}')
+                    table.insert(self.conn, map.instance_name, tbl, source.items, dryrun=self.dryrun)
 
-            if dm.sync_mode != const.SYNC_MODE_DROP_CREATE:
-                # 同期モードがdrop_create以外の場合は、データのリストアを行う。
-                if patch_file and target == dm.table_name:
-                    # パッチファイルが指定されている場合は、パッチを実行
-                    self._execute_patch(map.instance_name, tbl.table_name, patch_file)
-                elif backup_exists(tbl):
-                    # sync_modeに応じてリストア処理を変更
-                    if dm.sync_mode == const.SYNC_MODE_REPLACE:
-                        # replace: バックアップで既存レコードを上書き（REPLACE INTO）
-                        self._log(f'restore with replace {map.instance_name}.{tbl.table_name}')
-                        table.restore_update(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
-                    else:
-                        # manual / update_diff: バックアップから新規レコードのみ追加（INSERT IGNORE）
-                        self._log(f'restore {map.instance_name}.{tbl.table_name}')
-                        table.restore(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
+                if dm.sync_mode != const.SYNC_MODE_DROP_CREATE:
+                    # 同期モードがdrop_create以外の場合は、データのリストアを行う。
+                    if patch_file and target == dm.table_name:
+                        # パッチファイルが指定されている場合は、パッチを実行
+                        self._execute_patch(map.instance_name, tbl.table_name, patch_file)
+                    elif backup_exists(tbl):
+                        # sync_modeに応じてリストア処理を変更
+                        if dm.sync_mode == const.SYNC_MODE_REPLACE:
+                            # replace: バックアップで既存レコードを上書き（REPLACE INTO）
+                            self._log(f'restore with replace {map.instance_name}.{tbl.table_name}')
+                            table.restore_update(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
+                        else:
+                            # manual / update_diff: バックアップから新規レコードのみ追加（INSERT IGNORE）
+                            self._log(f'restore {map.instance_name}.{tbl.table_name}')
+                            table.restore(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
 
-            engine.commit(self.conn, dryrun=self.dryrun)
+                engine.commit(self.conn, dryrun=self.dryrun)
 
         # datamodelがない場合でも、targetが指定されていてpatch/restore_backupが指定されていればリストア処理を実行
         if target and target not in processed_tables and (patch_file or restore_backup):
@@ -282,15 +438,16 @@ class Operation:
                 return
             tbl = schema.tables[target]
 
-            if patch_file:
-                # パッチファイルが指定されている場合は、パッチを実行
-                self._execute_patch(map.instance_name, tbl.table_name, patch_file)
-            elif restore_backup and backup_exists(tbl):
-                # restore_backupが指定されている場合は、バックアップから復元
-                self._log(f'restore {map.instance_name}.{tbl.table_name}')
-                table.restore(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
+            with self._record_writes(map.instance_name, tbl):
+                if patch_file:
+                    # パッチファイルが指定されている場合は、パッチを実行
+                    self._execute_patch(map.instance_name, tbl.table_name, patch_file)
+                elif restore_backup and backup_exists(tbl):
+                    # restore_backupが指定されている場合は、バックアップから復元
+                    self._log(f'restore {map.instance_name}.{tbl.table_name}')
+                    table.restore(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
 
-            engine.commit(self.conn, dryrun=self.dryrun)
+                engine.commit(self.conn, dryrun=self.dryrun)
 
     def _execute_patch(self, env: str, table_name: str, patch_file: str):
         """Execute patch file for data restoration."""
@@ -383,6 +540,113 @@ class Operation:
         engine.commit(self.conn, dryrun=self.dryrun)
 
 
+def _recovery_state(
+        op: Operation, targets, all: str, target: str, patch: str) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """同じ対象を今回のキーで復元してよいかを、今回の実行の記録だけから判断する。
+
+    復元してはいけない理由と、復元されないテーブルの理由を、それぞれ理由ごとのテーブルの一覧で返す。
+    """
+    unsafe: dict[str, list[str]] = {}
+    skipped: dict[str, list[str]] = {}
+    incomplete = {
+        'backup': 'the backup was not completed, and the table was not dropped',
+        'drop': 'the table was backed up, but dropping it was not completed',
+        'create': 'the table, or its indexes or triggers, were not fully created',
+    }
+    for (database_name, table_name), progress in op.progress.items():
+        if progress.step in incomplete:
+            unsafe.setdefault(incomplete[progress.step], []).append(f'{database_name}.{table_name}')
+
+    restorable = False
+    planned = set()
+    for map, schema, models in targets:
+        sync_modes: dict[str, set[str | None]] = {}
+        for model in models:
+            sync_modes.setdefault(model.datamodel.table_name, set()).add(model.datamodel.sync_mode)
+        if target and target not in sync_modes and target in schema.tables and (patch or not all):
+            # datamodel が無くても、個別に指定したテーブルは復元の対象になる。
+            sync_modes[target] = {None}
+
+        for table_name, modes in sync_modes.items():
+            key = (map.instance_name, table_name)
+            place = '.'.join(key)
+            progress = op.progress.get(key, TableProgress())
+            if key in planned:
+                unsafe.setdefault('more than one mapping inserts data into the table', []).append(place)
+            planned.add(key)
+            if progress.written:
+                unsafe.setdefault('data was, or may have been, already written, and would be inserted twice', []).append(place)
+            elif progress.step is None:
+                unsafe.setdefault('the table was not recreated in this run, so its rows and backup are not confirmed', []).append(place)
+
+            if modes == {const.SYNC_MODE_DROP_CREATE}:
+                skipped.setdefault('sync_mode drop_create does not restore the backup', []).append(place)
+            elif progress.backed_up:
+                restorable = True
+            elif progress.step == 'done':
+                skipped.setdefault('there is no backup because the table did not exist before this run', []).append(place)
+
+    for key, progress in op.progress.items():
+        if progress.backed_up and key not in planned:
+            skipped.setdefault('no datamodel, or sync_mode manual with --all', []).append('.'.join(key))
+
+    if not restorable:
+        unsafe.setdefault('apply cannot restore any backup made by this run', [])
+        unsafe.update(skipped)
+    return unsafe, skipped
+
+
+def _recovery_command(op: Operation, targets, env: str, database: str, target: str, all: str, deploy: str, patch: str) -> str:
+    command = ['dbgear']
+    if op.project.folder != 'database':
+        command += ['--project', op.project.folder]
+    command += ['apply', deploy, env]
+    for option, value in (('--database', database), ('--target', target), ('--all', all)):
+        if value:
+            command += [option, value]
+    command += ['--restore-only', '--backup-key', op.ymd]
+    if patch and target:
+        command += ['--patch', patch]
+    elif not all and any(not models for _, _, models in targets):
+        # datamodel の無いテーブルは、指定しないと復元されない。
+        command.append('--restore-backup')
+    return shlex.join(command)
+
+
+def _log_recovery(
+        op: Operation, targets, env: str, database: str, target: str, all: str, deploy: str,
+        no_restore: bool, patch: str, index_only: bool):
+    """データベースを変更した後の失敗について、バックアップのキーと復元の方法をログに出す。"""
+    logger.error(f'apply failed after the database was changed. backup key: {op.ymd}')
+    try:
+        for (database_name, table_name), progress in op.progress.items():
+            if progress.backed_up:
+                logger.error(f'backup: {database_name}.bak_{table_name}_{op.ymd}')
+
+        skipped = {}
+        if index_only:
+            unsafe = {'only indexes were being recreated, so there is no backup and the rows were not changed': []}
+        elif all == 'drop':
+            unsafe = {'--all drop deletes the backups together with the database, and would drop the database again': []}
+        elif no_restore:
+            unsafe = {'the data to insert was not checked because of --no-restore': []}
+        else:
+            unsafe, skipped = _recovery_state(op, targets, all, target, patch)
+
+        if unsafe:
+            logger.error('no restore command is shown, because running it is not safe or would not restore the data:')
+        else:
+            command = _recovery_command(op, targets, env, database, target, all, deploy, patch)
+            logger.error(f'after fixing the cause, restore the table data with: {command}')
+            if skipped:
+                logger.error('this command does not restore:')
+        for reason, places in (unsafe or skipped).items():
+            logger.error(f'- {reason}' + (f': {", ".join(places)}' if places else ''))
+    except Exception as e:
+        # 元の例外を置き換えない。
+        logger.error(f'failed to determine how to restore: {type(e).__name__}: {e}')
+
+
 def apply(
         project, env: str, database: str, target: str, all: str, deploy: str,
         no_restore: bool = False, restore_only: bool = False, patch: str = None, backup_key: str = None,
@@ -392,17 +656,34 @@ def apply(
         logger.info("=== DRYRUN MODE: SQL statements will be printed but not executed ===")
 
     with Operation(project, env, database, deploy, backup_key, dryrun=dryrun) as op:
-        for map in op.environ.databases:
-            if database is not None and map.instance_name != database:
-                continue
+        # 定義の衝突と投入するデータの問題は、どのデータベースも変更しないうちに検出する。
+        schemas = [
+            (map, map.build_schema(op.project.schemas, op.environ.schemas))
+            for map in op.environ.databases
+            if database is None or map.instance_name == database
+        ]
+        problems = []
+        targets = [
+            (map, schema, [] if index_only or no_restore else op.prepare_data(map, schema, all, target, problems))
+            for map, schema in schemas
+        ]
+        if problems:
+            for problem in problems:
+                logger.error(f'preflight: {problem}')
+            raise ApplyPreflightError(f'{len(problems)} problem(s) found in the data to insert. No database was changed.')
 
-            schema = map.build_schema(op.project.schemas, op.environ.schemas)
-
-            # index-only mode: recreate indexes only
-            if index_only:
-                op.recreate_indexes_only(map, schema, target)
-            else:
-                # Normal mode: create database and tables
-                op.create_database(map, all)
-                op.create_table(map, schema, all, target, restore_only)
-                op.insert_data(map, schema, all, target, no_restore, patch, restore_backup)
+        op.track_changes()
+        try:
+            for map, schema, models in targets:
+                # index-only mode: recreate indexes only
+                if index_only:
+                    op.recreate_indexes_only(map, schema, target)
+                else:
+                    # Normal mode: create database and tables
+                    op.create_database(map, all)
+                    op.create_table(map, schema, all, target, restore_only)
+                    op.insert_data(map, schema, models, target, no_restore, patch, restore_backup)
+        except BaseException:
+            if op.changed:
+                _log_recovery(op, targets, env, database, target, all, deploy, no_restore, patch, index_only)
+            raise

@@ -181,9 +181,10 @@ class FakeDataModel:
 
 
 def _mapping(instance_name, schema, sync_mode='update_diff'):
-    datamodels = [FakeDataModel('users', sync_mode)] if sync_mode else []
     return types.SimpleNamespace(
-        instance_name=instance_name, charset=None, collation=None, datamodels=datamodels,
+        instance_name=instance_name, charset=None, collation=None,
+        datamodel_files=['main@users.yaml'] if sync_mode else [],
+        load_datamodel=lambda _: FakeDataModel('users', sync_mode),
         build_schema=lambda *_: schema)
 
 
