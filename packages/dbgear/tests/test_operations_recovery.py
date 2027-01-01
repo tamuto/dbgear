@@ -13,7 +13,7 @@ from dbgear import operations
 from dbgear.dbio import engine
 
 from test_operations_dryrun import FakeServer
-from test_operations_preflight import KEY, ProjectTestCase
+from test_operations_preflight import KEY, ProjectTestCase, _column
 
 HEADER = 'apply failed after the database was changed. backup key: '
 COMMAND = 'after fixing the cause, restore the table data with: '
@@ -246,8 +246,10 @@ class TestNoCommand(RecoveryTestCase):
         self.assert_no_command(messages, 'would be inserted twice: db1.a')
 
     def test_some_sources_already_inserted(self):
+        columns = [_column('id', 'INT'), {**_column('name', 'TEXT'), 'nullable': False}]
+        self.write('schema.yaml', {'schemas': {'main': {'tables': {'a': {'displayName': 'a', 'columns': columns}}}}})
         self.add_database('db1', 'a', a='update_diff')
-        self.write('dev/db1/main@a#1.dat', [{'id': 2}])  # name が無いので投入できない
+        self.write('dev/db1/main@a#1.dat', [{'id': 2}])  # 必須の name が無いので投入できない
         messages = self.fail(target='a', expected=ValueError)
         self.assert_no_command(messages, 'would be inserted twice: db1.a')
 
