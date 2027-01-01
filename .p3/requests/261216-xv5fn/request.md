@@ -1,15 +1,23 @@
 ---
 id: 261216-xv5fn
 title: xlsx データソースで文字列セルを数値に変換しない
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - data
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/models/datasources/xlsxsource.py
+  - packages/dbgear/tests/models/datasources/test_xlsxsource.py
+workstreams:
+  dbgear:
+    branch: req/261216-xv5fn-xlsx
+lastPreflight: PF-20270101-220544-274a
+workStartedAt: 2027-01-01T22:18:49.432Z
+rev: 7
 createdAt: 2026-12-16T01:25:54.755Z
-updatedAt: 2026-12-16T01:25:54.755Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T22:20:54.949Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景

@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.task.criteria.met_rate",
+  "value": {
+    "id": "V20270101222054679-cwx6fe5a",
+    "at": "2027-01-01T22:20:54.679Z",
+    "value": 100,
+    "target": "261216-xv5fn/T001",
+    "milestone": "261231-8prc3",
+    "by": "ai:antigravity",
+    "recordedAt": "2027-01-01T22:20:54.679Z"
+  }
+}
