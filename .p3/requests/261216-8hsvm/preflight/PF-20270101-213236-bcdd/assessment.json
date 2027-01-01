@@ -1,0 +1,21 @@
+{
+ "summary":"apply --dryrun で予定した作成・削除を後続の存在確認に反映し、復元 SQL の欠落と DB 再作成後の余計なバックアップ・削除を防ぐ。通常実行の分岐と SQL 生成を維持したまま Operation 内で対応できるため、回帰テストを含む1件のタスクで着手可能と判断する。",
+ "verdict":"go",
+ "validity":{"score":98,"reasons":["破壊的な変更や復元の有無を事前にレビューするという dryrun 導入時の目的に合う。","同じ初期状態から通常実行が選ぶ SQL を比較基準にできる。"]},
+ "feasibility":{"score":94,"reasons":["apply は同一 Operation で DB 作成、テーブル等の作成、データ投入を順に呼び出すため、実行内の状態を共有できる。","dbio は更新 SQL の出力と実行を既に切り替えており、存在確認の結果を補えば既存のテンプレートを使える。"]},
+ "risks":["README の dryrun は SQL を実行しないとの説明だが、現行は接続と存在確認の SELECT を実行する。比較対象は変更 SQL とそのパラメータとし、未記録時の照会は維持する。","README は drop を全テーブル再作成、delta を前回との差分と説明するが、現行は drop で DB 自体を再作成し、delta でも対象の既存テーブルを再作成する。要望の create だけはテーブルの再作成処理に限定し、初期データや他オブジェクトの生成は通常実行に従う。","docs/spec_patch.md の update_diff・replace の説明ではパッチの対象条件が明示されていないが、現行は target 一致時に限る。既存の優先順を維持する。","DB 再作成で削除前の状態を再参照したり、別 DB の同名テーブルや異なるバックアップキーを混同したりすると誤復元を表示する。","テーブル削除に伴うトリガー消滅を見落とすと余分な DROP が出る。DDL 失敗や外部からの同時変更は存在状態だけでは予測できない。"],
+ "questions":[],"clarifications":[],
+ "areas":["packages/dbgear/dbgear/operations.py","packages/dbgear/dbgear/dbio/","packages/dbgear/tests/"],
+ "split":{"decision":"keep","estimatedTasks":1,"reasons":["同じ Operation における状態更新と参照を一緒に変更し、両経路の SQL 比較まで一つの PR で検証できる。"]},
+ "evidence":[
+ {"kind":"verified","repo":"dbgear","file":"docs/index.md","location":"ドキュメンテーション・パッチ機能への案内","claim":"初期データ管理が対象で、選択的復元の仕様がある。"},
+ {"kind":"verified","repo":"dbgear","file":"README.md","location":"80〜104行、テスト実行","claim":"apply の利用例、オプションの説明と unittest の実行方法。"},
+ {"kind":"verified","repo":"dbgear","file":"docs/spec_patch.md","location":"195〜226行","claim":"同期モードごとに復元の有無と方式が異なる。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/operations.py","location":"Operation.__init__、create_database、apply","commit":"21e740b","claim":"SQL の事前確認のため dryrun が導入され、接続と存在照会は残っている。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/operations.py","location":"create_table 65〜136行","commit":"2325725","claim":"個別再作成で関連トリガーを再作成し、後続ループの重複を防いでいる。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/operations.py","location":"insert_data 138〜221行、recreate_indexes_only、apply 321〜335行","claim":"復元判定は datamodel 有無で二箇所あり、DB 再作成後も投入処理を呼ぶ。インデックス単独処理もテーブルを照会する。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/dbio/table.py","location":"84〜120行","claim":"バックアップ名はテーブル名と ymd から決まり、存在確認には DB 名も渡す。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/dbio/engine.py","location":"execute、select_one、commit","claim":"dryrun は SQL とパラメータ、コミット表示を出力し、select_one は実行経路を使う。"},
+ {"kind":"assumed","claim":"同一の初期状態・入力・バックアップキーで各変更が成功し、外部変更がない場合の通常実行を比較対象とする。"}
+ ]
+}
