@@ -118,7 +118,7 @@ class Operation:
         if restore_only:
             return
 
-        # テーブル再作成時に一緒に再作成したトリガーを記録
+        # テーブルの作成・再作成時に一緒に作成したトリガーを記録
         recreated_triggers = set()
 
         for tbl in schema.tables:
@@ -129,29 +129,31 @@ class Operation:
                 self._log(f'table {map.instance_name}.{tbl.table_name} was created.')
                 table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
                 self._plan_create(map.instance_name, 'table', tbl.table_name)
-                continue
-            # データのバックアップ
-            self._log(f'backup {map.instance_name}.{tbl.table_name}')
-            table.backup(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
-            self._plan_create(map.instance_name, 'backup', f'bak_{tbl.table_name}_{self.ymd}')
-            # テーブルの再作成
-            self._log(f'drop & create table {map.instance_name}.{tbl.table_name}')
-            table.drop(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
-            self._plan_drop_table(map.instance_name, tbl.table_name)
-            table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
-            self._plan_create(map.instance_name, 'table', tbl.table_name)
+                action = 'create'
+            else:
+                # データのバックアップ
+                self._log(f'backup {map.instance_name}.{tbl.table_name}')
+                table.backup(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
+                self._plan_create(map.instance_name, 'backup', f'bak_{tbl.table_name}_{self.ymd}')
+                # テーブルの再作成
+                self._log(f'drop & create table {map.instance_name}.{tbl.table_name}')
+                table.drop(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
+                self._plan_drop_table(map.instance_name, tbl.table_name)
+                table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
+                self._plan_create(map.instance_name, 'table', tbl.table_name)
+                action = 'recreate'
 
-            # テーブル再作成後、紐付くトリガーも一緒に再作成
+            # テーブルの作成・再作成後、紐付くトリガーも一緒に作成
             for tr in schema.triggers:
                 if tr.table_name == tbl.table_name:
-                    self._log(f'recreate trigger {map.instance_name}.{tr.trigger_name} (associated with table {tbl.table_name})')
+                    self._log(f'{action} trigger {map.instance_name}.{tr.trigger_name} (associated with table {tbl.table_name})')
                     # トリガーが存在すれば削除
                     if self._trigger_exists(map.instance_name, tr):
                         trigger.drop(self.conn, map.instance_name, tr, dryrun=self.dryrun)
                     # トリガーを作成
                     trigger.create(self.conn, map.instance_name, tr, dryrun=self.dryrun)
                     self._plan_create(map.instance_name, 'trigger', tr.trigger_name, tr.table_name)
-                    # 再作成済みとして記録
+                    # 作成済みとして記録
                     recreated_triggers.add(tr.trigger_name)
 
         for vw in schema.views:
@@ -169,7 +171,7 @@ class Operation:
             self._plan_create(map.instance_name, 'view', vw.view_name)
 
         for tr in schema.triggers:
-            # テーブル再作成時に既に処理済みのトリガーはスキップ
+            # テーブルの作成・再作成時に既に処理済みのトリガーはスキップ
             if tr.trigger_name in recreated_triggers:
                 continue
             if not all and target != tr.trigger_name:
