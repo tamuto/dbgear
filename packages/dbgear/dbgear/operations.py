@@ -28,6 +28,13 @@ class Operation:
         self.conn = engine.get_connection(self.environ.deployments[deploy])
         # backup_keyが指定されている場合はそれを使用、そうでなければ現在時刻
         self.ymd = backup_key if backup_key else datetime.strftime(datetime.now(), '%Y%m%d%H%M%S')
+        # dryrun は SQL を実行しないので、出力した SQL がもたらす状態を記録して存在確認に使う。通常の実行では何も記録しない。
+        # キーは (データベース名, 種類, 物理名)。値は有無で、作ったトリガーは対象のテーブル名を持つ。
+        self._planned: dict[tuple[str, str, str], bool | str] = {}
+        # 作成を出力したデータベース。記録に無いものは、実 DB に残っていても無いものとする。
+        self._emptied: set[str] = set()
+        # 削除を出力したテーブル (データベース名, テーブル名)
+        self._dropped_tables: set[tuple[str, str]] = set()
 
     def __enter__(self):
         return self
@@ -42,21 +49,70 @@ class Operation:
         else:
             logger.info(message)
 
+    def _exists(self, database_name: str, kind: str, name: str, query) -> bool:
+        """Answer an existence check from the dryrun state, asking the server only if it is undetermined."""
+        key = (database_name, kind, name)
+        if key in self._planned:
+            return bool(self._planned[key])
+        if kind != 'database' and database_name in self._emptied:
+            return False
+        return query()
+
+    def _trigger_exists(self, database_name: str, tr) -> bool:
+        def query():
+            if not trigger.is_exist(self.conn, database_name, tr):
+                return False
+            if not any(name == database_name for name, _ in self._dropped_tables):
+                return True
+            # 削除を出力したテーブルに付いていたトリガーは、テーブルと一緒に消えている。
+            table_name = trigger.get_table_name(self.conn, database_name, tr)
+            return (database_name, table_name) not in self._dropped_tables
+
+        return self._exists(database_name, 'trigger', tr.trigger_name, query)
+
+    def _plan_create(self, database_name: str, kind: str, name: str, value: bool | str = True):
+        if self.dryrun:
+            self._planned[(database_name, kind, name)] = value
+
+    def _plan_create_database(self, database_name: str):
+        if not self.dryrun:
+            return
+        # 作成直後のデータベースは空なので、配下の記録を捨てる。
+        self._planned = {key: value for key, value in self._planned.items() if key[0] != database_name}
+        self._dropped_tables = {key for key in self._dropped_tables if key[0] != database_name}
+        self._emptied.add(database_name)
+        self._plan_create(database_name, 'database', database_name)
+
+    def _plan_drop_table(self, database_name: str, table_name: str):
+        if not self.dryrun:
+            return
+        self._dropped_tables.add((database_name, table_name))
+        for key, value in self._planned.items():
+            if key[:2] == (database_name, 'trigger') and value == table_name:
+                self._planned[key] = False
+
     def create_database(self, map: Mapping, all: str):
         # Get charset and collation from mapping, or use defaults
         charset = map.charset or 'utf8mb4'
         collation = map.collation or 'utf8mb4_unicode_ci'
 
+        def exists():
+            return self._exists(
+                map.instance_name, 'database', map.instance_name,
+                lambda: database.is_exist(self.conn, map.instance_name))
+
         if all == 'drop':
             self._log(f'database {map.instance_name}')
-            if database.is_exist(self.conn, map.instance_name):
+            if exists():
                 database.drop(self.conn, map.instance_name, dryrun=self.dryrun)
             database.create(self.conn, map.instance_name, charset=charset, collation=collation, dryrun=self.dryrun)
+            self._plan_create_database(map.instance_name)
         else:
             # 差分更新または個別指定の場合で、データベースが存在しない場合は作成する。
-            if not database.is_exist(self.conn, map.instance_name):
+            if not exists():
                 self._log(f'database {map.instance_name} was created.')
                 database.create(self.conn, map.instance_name, charset=charset, collation=collation, dryrun=self.dryrun)
+                self._plan_create_database(map.instance_name)
 
     def create_table(self, map: Mapping, schema: Schema, all: str, target: str, restore_only: bool = False):
         if restore_only:
@@ -69,27 +125,32 @@ class Operation:
             if not all and target != tbl.table_name:
                 continue
             # テーブルが存在しない場合は作成する。
-            if not table.is_exist(self.conn, map.instance_name, tbl):
+            if not self._exists(map.instance_name, 'table', tbl.table_name, lambda: table.is_exist(self.conn, map.instance_name, tbl)):
                 self._log(f'table {map.instance_name}.{tbl.table_name} was created.')
                 table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
+                self._plan_create(map.instance_name, 'table', tbl.table_name)
                 continue
             # データのバックアップ
             self._log(f'backup {map.instance_name}.{tbl.table_name}')
             table.backup(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
+            self._plan_create(map.instance_name, 'backup', f'bak_{tbl.table_name}_{self.ymd}')
             # テーブルの再作成
             self._log(f'drop & create table {map.instance_name}.{tbl.table_name}')
             table.drop(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
+            self._plan_drop_table(map.instance_name, tbl.table_name)
             table.create(self.conn, map.instance_name, tbl, dryrun=self.dryrun)
+            self._plan_create(map.instance_name, 'table', tbl.table_name)
 
             # テーブル再作成後、紐付くトリガーも一緒に再作成
             for tr in schema.triggers:
                 if tr.table_name == tbl.table_name:
                     self._log(f'recreate trigger {map.instance_name}.{tr.trigger_name} (associated with table {tbl.table_name})')
                     # トリガーが存在すれば削除
-                    if trigger.is_exist(self.conn, map.instance_name, tr):
+                    if self._trigger_exists(map.instance_name, tr):
                         trigger.drop(self.conn, map.instance_name, tr, dryrun=self.dryrun)
                     # トリガーを作成
                     trigger.create(self.conn, map.instance_name, tr, dryrun=self.dryrun)
+                    self._plan_create(map.instance_name, 'trigger', tr.trigger_name, tr.table_name)
                     # 再作成済みとして記録
                     recreated_triggers.add(tr.trigger_name)
 
@@ -97,7 +158,7 @@ class Operation:
             if not all and target != vw.view_name:
                 continue
             # ビューが存在しない場合は作成する。
-            if not view.is_exist(self.conn, map.instance_name, vw):
+            if not self._exists(map.instance_name, 'view', vw.view_name, lambda: view.is_exist(self.conn, map.instance_name, vw)):
                 self._log(f'view {map.instance_name}.{vw.view_name} was created.')
                 view.create(self.conn, map.instance_name, vw, dryrun=self.dryrun)
             else:
@@ -105,6 +166,7 @@ class Operation:
                 self._log(f'drop & create view {map.instance_name}.{vw.view_name}')
                 view.drop(self.conn, map.instance_name, vw, dryrun=self.dryrun)
                 view.create(self.conn, map.instance_name, vw, dryrun=self.dryrun)
+            self._plan_create(map.instance_name, 'view', vw.view_name)
 
         for tr in schema.triggers:
             # テーブル再作成時に既に処理済みのトリガーはスキップ
@@ -113,7 +175,7 @@ class Operation:
             if not all and target != tr.trigger_name:
                 continue
             # トリガーが存在しない場合は作成する。
-            if not trigger.is_exist(self.conn, map.instance_name, tr):
+            if not self._trigger_exists(map.instance_name, tr):
                 self._log(f'trigger {map.instance_name}.{tr.trigger_name} was created.')
                 trigger.create(self.conn, map.instance_name, tr, dryrun=self.dryrun)
             else:
@@ -121,12 +183,14 @@ class Operation:
                 self._log(f'drop & create trigger {map.instance_name}.{tr.trigger_name}')
                 trigger.drop(self.conn, map.instance_name, tr, dryrun=self.dryrun)
                 trigger.create(self.conn, map.instance_name, tr, dryrun=self.dryrun)
+            self._plan_create(map.instance_name, 'trigger', tr.trigger_name, tr.table_name)
 
         for proc in schema.procedures:
             if not all and target != proc.procedure_name:
                 continue
             # プロシージャが存在しない場合は作成する。
-            if not procedure.is_exist(self.conn, map.instance_name, proc):
+            kind = 'function' if proc.is_function else 'procedure'
+            if not self._exists(map.instance_name, kind, proc.procedure_name, lambda: procedure.is_exist(self.conn, map.instance_name, proc)):
                 self._log(f'procedure {map.instance_name}.{proc.procedure_name} was created.')
                 procedure.create(self.conn, map.instance_name, proc, dryrun=self.dryrun)
             else:
@@ -134,6 +198,7 @@ class Operation:
                 self._log(f'drop & create procedure {map.instance_name}.{proc.procedure_name}')
                 procedure.drop(self.conn, map.instance_name, proc, dryrun=self.dryrun)
                 procedure.create(self.conn, map.instance_name, proc, dryrun=self.dryrun)
+            self._plan_create(map.instance_name, kind, proc.procedure_name)
 
     def insert_data(self, map: Mapping, schema: Schema, all: bool, target: str, no_restore: bool = False, patch_file: str = None, restore_backup: bool = False):
         if no_restore:
@@ -161,6 +226,11 @@ class Operation:
         else:
             # 個別指定時は従来通り
             datamodels_to_process = map.datamodels
+
+        def backup_exists(tbl):
+            return self._exists(
+                map.instance_name, 'backup', f'bak_{tbl.table_name}_{self.ymd}',
+                lambda: table.is_exist_backup(self.conn, map.instance_name, tbl, self.ymd))
 
         # 処理済みテーブルを記録
         processed_tables = set()
@@ -190,7 +260,7 @@ class Operation:
                 if patch_file and target == dm.table_name:
                     # パッチファイルが指定されている場合は、パッチを実行
                     self._execute_patch(map.instance_name, tbl.table_name, patch_file)
-                elif table.is_exist_backup(self.conn, map.instance_name, tbl, self.ymd):
+                elif backup_exists(tbl):
                     # sync_modeに応じてリストア処理を変更
                     if dm.sync_mode == const.SYNC_MODE_REPLACE:
                         # replace: バックアップで既存レコードを上書き（REPLACE INTO）
@@ -213,7 +283,7 @@ class Operation:
             if patch_file:
                 # パッチファイルが指定されている場合は、パッチを実行
                 self._execute_patch(map.instance_name, tbl.table_name, patch_file)
-            elif restore_backup and table.is_exist_backup(self.conn, map.instance_name, tbl, self.ymd):
+            elif restore_backup and backup_exists(tbl):
                 # restore_backupが指定されている場合は、バックアップから復元
                 self._log(f'restore {map.instance_name}.{tbl.table_name}')
                 table.restore(self.conn, map.instance_name, tbl, self.ymd, dryrun=self.dryrun)
@@ -301,7 +371,7 @@ class Operation:
             return
 
         # Check if table exists
-        if not table.is_exist(self.conn, map.instance_name, tbl):
+        if not self._exists(map.instance_name, 'table', tbl.table_name, lambda: table.is_exist(self.conn, map.instance_name, tbl)):
             logger.error(f'table {map.instance_name}.{target} does not exist')
             return
 

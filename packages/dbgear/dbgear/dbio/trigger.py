@@ -12,6 +12,13 @@ def is_exist(conn, env: str, trigger: Trigger):
     return result is not None
 
 
+def get_table_name(conn, env: str, trigger: Trigger):
+    """Return the table the trigger is attached to, or None if the trigger does not exist"""
+    sql = template_engine.render('mysql_get_trigger_table')
+    result = engine.select_one(conn, sql, {'env': env, 'trigger_name': trigger.trigger_name})
+    return result['EVENT_OBJECT_TABLE'] if result else None
+
+
 def drop(conn, env: str, trigger: Trigger, dryrun=False):
     """Drop trigger"""
     sql = template_engine.render('mysql_drop_trigger', env=env, trigger_name=trigger.trigger_name)

@@ -205,6 +205,12 @@ SELECT TRIGGER_NAME FROM information_schema.triggers
 WHERE trigger_schema = :env AND trigger_name = :trigger_name
 """
 
+# GET TRIGGER TABLE template
+GET_TRIGGER_TABLE_TEMPLATE = """
+SELECT EVENT_OBJECT_TABLE FROM information_schema.triggers
+WHERE trigger_schema = :env AND trigger_name = :trigger_name
+"""
+
 # CREATE PROCEDURE template
 CREATE_PROCEDURE_TEMPLATE = """
 CREATE PROCEDURE {{ env }}.{{ procedure.procedure_name }}(
@@ -282,6 +288,7 @@ template_engine.add_template('mysql_check_view_dependency_exists', CHECK_VIEW_DE
 template_engine.add_template('mysql_create_trigger', CREATE_TRIGGER_TEMPLATE)
 template_engine.add_template('mysql_drop_trigger', DROP_TRIGGER_TEMPLATE)
 template_engine.add_template('mysql_check_trigger_exists', CHECK_TRIGGER_EXISTS_TEMPLATE)
+template_engine.add_template('mysql_get_trigger_table', GET_TRIGGER_TABLE_TEMPLATE)
 template_engine.add_template('mysql_create_procedure', CREATE_PROCEDURE_TEMPLATE)
 template_engine.add_template('mysql_create_function', CREATE_FUNCTION_TEMPLATE)
 template_engine.add_template('mysql_drop_procedure', DROP_PROCEDURE_TEMPLATE)
