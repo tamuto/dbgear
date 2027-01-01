@@ -1,15 +1,25 @@
 ---
 id: 261216-20k1s
 title: MySQL に無いトリガー・Index の指定を扱う
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - schema
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/dbio/templates/mysql/__init__.py
+  - packages/dbgear/dbgear/operations.py
+  - packages/dbgear/tests
+  - docs/spec_schema.md
+workstreams:
+  dbgear:
+    branch: req/261216-20k1s-mysql-index
+lastPreflight: PF-20270101-220336-d566
+workStartedAt: 2027-01-01T22:21:20.724Z
+rev: 7
 createdAt: 2026-12-16T01:25:54.977Z
-updatedAt: 2026-12-16T01:25:54.977Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T22:25:39.235Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景

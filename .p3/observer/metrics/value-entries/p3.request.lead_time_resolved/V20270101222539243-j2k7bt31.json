@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.lead_time_resolved",
+  "value": {
+    "id": "V20270101222539243-j2k7bt31",
+    "at": "2027-01-01T22:25:39.242Z",
+    "value": 405,
+    "target": "261216-20k1s",
+    "milestone": "261231-8prc3",
+    "by": "ai:antigravity",
+    "recordedAt": "2027-01-01T22:25:39.243Z"
+  }
+}
