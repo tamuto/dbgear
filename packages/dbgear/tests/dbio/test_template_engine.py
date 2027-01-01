@@ -829,7 +829,8 @@ class TestTemplateEngine(unittest.TestCase):
         self.assertIn('CREATE TRIGGER testdb.audit_trigger', create_sql)
         self.assertIn('AFTER INSERT ON testdb.users', create_sql)
         self.assertIn('FOR EACH ROW', create_sql)
-        self.assertIn('WHEN (NEW.status = "active")', create_sql)
+        self.assertIn('IF (NEW.status = "active") THEN', create_sql)
+        self.assertNotIn('WHEN', create_sql)
         self.assertIn('INSERT INTO audit_log', create_sql)
 
         # Test DROP TRIGGER

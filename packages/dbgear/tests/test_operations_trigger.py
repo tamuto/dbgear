@@ -12,11 +12,11 @@ DBIO_MODULES = ('database', 'table', 'view', 'trigger', 'procedure')
 
 
 def _table(name):
-    return types.SimpleNamespace(table_name=name)
+    return types.SimpleNamespace(table_name=name, indexes=[])
 
 
 def _trigger(name, table_name):
-    return types.SimpleNamespace(trigger_name=name, table_name=table_name)
+    return types.SimpleNamespace(trigger_name=name, table_name=table_name, timing='BEFORE')
 
 
 class TestAssociatedTriggers(unittest.TestCase):
