@@ -88,15 +88,6 @@ class DataSource(BaseDataSource):
             elif value.upper() in ('NULL', ''):
                 return None
 
-            # Try to convert to number if it looks like one
-            try:
-                if '.' in value:
-                    return float(value)
-                else:
-                    return int(value)
-            except ValueError:
-                pass
-
             return value
 
         # Return as-is for other types
