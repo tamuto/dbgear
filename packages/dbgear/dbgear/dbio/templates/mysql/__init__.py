@@ -127,14 +127,14 @@ SELECT * FROM {{ env }}.{{ table_name }}
 
 # RESTORE TABLE template (INSERT IGNORE SELECT)
 RESTORE_TABLE_TEMPLATE = """
-INSERT IGNORE INTO {{ env }}.{{ table_name }}
-SELECT * FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
+INSERT IGNORE INTO {{ env }}.{{ table_name }} ({{ column_names | join_columns }})
+SELECT {{ column_names | join_columns }} FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
 """
 
 # RESTORE TABLE with UPDATE template (REPLACE INTO SELECT)
 RESTORE_TABLE_UPDATE_TEMPLATE = """
-REPLACE INTO {{ env }}.{{ table_name }}
-SELECT * FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
+REPLACE INTO {{ env }}.{{ table_name }} ({{ column_names | join_columns }})
+SELECT {{ column_names | join_columns }} FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
 """
 
 # CHECK BACKUP EXISTS template

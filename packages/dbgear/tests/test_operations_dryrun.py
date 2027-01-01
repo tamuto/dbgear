@@ -259,7 +259,7 @@ def _insert(db='db'):
 
 
 def _restore(db='db', verb='INSERT IGNORE'):
-    return f'{verb} INTO {db}.users SELECT * FROM {db}.bak_users_{KEY}'
+    return f'{verb} INTO {db}.users (`id`) SELECT `id` FROM {db}.bak_users_{KEY}'
 
 
 def _delta(db='db', verb='INSERT IGNORE'):
@@ -380,15 +380,18 @@ class TestDryrun(ApplyTestCase):
     def test_patch_takes_precedence_over_restore(self):
         patch_sql = f'INSERT INTO db.users ( id ) SELECT id FROM db.bak_users_{KEY}'
         config = types.SimpleNamespace(name='users', columns={'id': 'id'}, where=None)
-        mappings = [_mapping('db', _schema())]
         options = {'target': 'users', 'patch': 'patch.yaml'}
-        with mock.patch('dbgear.patch.PatchConfig.load_from_file', return_value=config):
-            executed = FakeServer(**_existing())
-            self.apply(executed, mappings, **options)
-            printed = self.apply(FakeServer(**_existing()), mappings, dryrun=True, **options)
+        for sync_mode in ('update_diff', 'replace'):
+            with self.subTest(sync_mode), mock.patch('dbgear.patch.PatchConfig.load_from_file', return_value=config):
+                mappings = [_mapping('db', _schema(), sync_mode)]
+                executed = FakeServer(**_existing())
+                self.apply(executed, mappings, **options)
+                printed = self.apply(FakeServer(**_existing()), mappings, dryrun=True, **options)
 
-        self.assertEqual(_words(executed.statements[-1]), patch_sql)
-        self.assertEqual([line for line in printed if line != '-- COMMIT'], executed.statements)
+                self.assertEqual(_words(executed.statements[-1]), patch_sql)
+                restores = [s for s in executed.statements if _words(s).startswith(('INSERT IGNORE ', 'REPLACE '))]
+                self.assertEqual(restores, [])
+                self.assertEqual([line for line in printed if line != '-- COMMIT'], executed.statements)
 
 
 if __name__ == "__main__":
