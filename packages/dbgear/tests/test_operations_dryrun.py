@@ -248,8 +248,8 @@ def _recreate_others(db='db'):
 
 def _create_all(db='db'):
     return [
-        *_create_table('users', db), *_create_table('logs', db),
-        _create_view(db), _create_trigger(db=db), *_create_routines(db),
+        *_create_table('users', db), _create_trigger(db=db), *_create_table('logs', db),
+        _create_view(db), *_create_routines(db),
     ]
 
 
@@ -279,6 +279,9 @@ SCENARIOS = {
     'recreate one table': (
         [_mapping('db', _schema())], _existing(), {'target': 'users'},
         [*_recreate_table('users'), _create_trigger(), *_insert(), _restore()]),
+    'create one table': (
+        [_mapping('db', _schema())], {'databases': ['db']}, {'target': 'users'},
+        [*_create_table('users'), _create_trigger(), *_insert()]),
     'drop database': (
         [_mapping('db', _schema())], _existing('db', KEY), {'all': 'drop'},
         ['DROP DATABASE db', _create_database(), *_create_all(), *_insert()]),
