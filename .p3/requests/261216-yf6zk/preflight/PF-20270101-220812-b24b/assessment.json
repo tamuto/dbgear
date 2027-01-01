@@ -1,0 +1,126 @@
+{
+  "summary": "MySQL のバックアップ復元で生成列への明示代入を避け、通常列だけを列名で対応付ける。既存の INSERT と同じ列判定を両復元経路に適用できるため、回帰テストを含む1件の変更で着手可能と判断する。",
+  "verdict": "go",
+  "validity": {
+    "score": 98,
+    "reasons": [
+      "生成列の計算を DB に任せることで初期投入と復元の扱いが揃い、列順だけが変わった場合の値の取り違えも防げる。",
+      "同期モードごとの重複処理とパッチ優先の仕様を維持できる。"
+    ]
+  },
+  "feasibility": {
+    "score": 97,
+    "reasons": [
+      "両関数が現行の Table を受け取っており、追加照会なしで列名を確定できる。",
+      "既存の join_columns と通常実行・dryrun の比較テストを利用できる。"
+    ]
+  },
+  "risks": [
+    "レイアウト変更時の停止は一律には維持されない。現行の通常列がバックアップに欠ければ列参照エラーになるが、バックアップにだけある列は無視される。指定された列名方式を優先し、差分検査は追加しない。",
+    "導入時の履歴では update_diff が REPLACE だったが、後続修正と現行仕様では replace だけが REPLACE を使う。古い分岐に戻さない。",
+    "DDL は expression の真偽、insert は None かどうかで判定するため、空文字の場合に差が出る。今回の復元は insert に合わせる。",
+    "テンプレートだけのテストでは呼び出し側の生成列除外漏れを検出できない。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/dbio/table.py",
+    "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+    "packages/dbgear/tests/dbio/test_template_engine.py",
+    "packages/dbgear/tests/test_operations_dryrun.py"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "列名引数を渡す両関数とテンプレート、旧 SQL を固定するテストは同じ PR で更新する必要がある。"
+    ]
+  },
+  "evidence": [
+    {
+      "repo": "dbgear",
+      "file": "README.md",
+      "location": "特徴・テスト実行",
+      "claim": "MySQL の SQL 生成とパッケージ別のテスト方法を確認した。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "docs/spec_patch.md",
+      "location": "224–244",
+      "claim": "データモデルがない場合も対象指定で復元できる。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "docs/spec_datamodel.md",
+      "location": "132–142",
+      "claim": "update_diff と replace の重複処理は異なる。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/table.py",
+      "location": "64–110",
+      "claim": "insert の列判定と両復元関数の引数を確認した。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+      "location": "27、116–138",
+      "claim": "DDL の式判定とバックアップ作成・復元のテンプレートは別に定義されている。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+      "location": "RESTORE_TABLE_TEMPLATE",
+      "claim": "通常復元に SELECT * を導入した。",
+      "kind": "verified",
+      "commit": "a23af1c"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+      "location": "RESTORE_TABLE_UPDATE_TEMPLATE",
+      "claim": "当初は update_diff 用に REPLACE を追加した。",
+      "kind": "verified",
+      "commit": "2eb671e"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "Operation.insert_data 260–291",
+      "claim": "モード分離後は replace が restore_update を使い、パッチは別経路を通る。",
+      "kind": "verified",
+      "commit": "dfa26e6"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/templates/engine.py",
+      "location": "_join_columns_filter",
+      "claim": "既存フィルターで列名をバッククォートで囲める。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/dbio/test_template_engine.py",
+      "location": "645–659",
+      "claim": "通常復元の直接描画で SELECT * を期待している。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/test_operations_dryrun.py",
+      "location": "_restore、273–318、379–389",
+      "claim": "261216-8hsvm/T001 で導入された比較テストは両方式で旧 SQL を期待し、パッチ優先も検証する。",
+      "kind": "verified",
+      "commit": "dc171df"
+    },
+    {
+      "kind": "assumed",
+      "claim": "MySQL エラー 3105 の発生は要望の報告に基づき、実機では再現していない。明示列以外の余剰列は復元を妨げないと見込む。"
+    }
+  ]
+}
