@@ -1,15 +1,23 @@
 ---
 id: 261216-jymx4
 title: 新しく作ったテーブルのトリガーも作る（--target 指定時）
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - apply
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/operations.py
+  - packages/dbgear/tests
+workstreams:
+  dbgear:
+    branch: req/261216-jymx4-target
+lastPreflight: PF-20270101-213849-b3c5
+workStartedAt: 2027-01-01T21:56:22.694Z
+rev: 7
 createdAt: 2026-12-16T01:26:01.825Z
-updatedAt: 2026-12-16T01:26:01.825Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T21:58:47.144Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景
