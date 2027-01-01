@@ -1,0 +1,30 @@
+{
+ "summary":"投入対象を全データベース分まとめて検査し、展開済みデータを再利用する変更は着手できる。復旧例に元の --all drop を含めると、現行実装では再びデータベースを削除する。復旧可能な範囲に応じて案内を変える方針を確認してから復旧表示を確定する。",
+ "verdict":"clarify",
+ "validity":{"score":94,"reasons":["ローカル開発用の初期データ適用で、入力不備による既存データの消失や部分適用を予防できる。","既存の復元機能を使う際のキー調査と転記の負担を減らせる。"]},
+ "feasibility":{"score":82,"reasons":["apply で対象を先に列挙し、insert_data 内の取得・展開を前倒しできる。既存の依存順と同期モードを維持できる。","Operation.ymd と apply の引数から例を組み立てられるが、実際の変更とバックアップ成功を追跡する必要がある。","261216-dnww2 は既に反映済み。apply の例外は CLI に伝播するため、事前チェック失敗を例外で通知できる。"]},
+ "risks":[
+ "README の「スキーマ再作成なし」という説明と異なり、restore_only が抑止するのは create_table で、create_database は呼ばれる。--all drop は既存 DB とその中のバックアップも削除する。README の delta は差分適用とあるが、現行 create_table は既存対象をバックアップして再作成する。",
+ "要望の前提と異なり、新規作成や index_only では今回のバックアップがない。作成途中の失敗では元テーブル自体がなく、restore-only では再作成できない。",
+ "restore-only でも初期データ投入を通り、途中までコミット済みのテーブルへの再投入が起こり得る。drop_create は復元せず、一括時の manual は対象外で、datamodel のない個別対象は --restore-backup 等が必要。通常復元で全件戻るという spec_patch の説明は全モードに適用できない。",
+ "全件保持でメモリ使用量が増える。同一ファイルでもテナント設定や Excel の対象シートが違うため、ファイル名だけをキーに展開済みデータを共有すると誤投入になる。",
+ "未定義変数は現行仕様で文字列として残る。読み込み・展開成功だけでは列不一致や制約違反を検出できない。"
+ ],
+ "questions":["今回のキーで安全に復旧できない場合は、コマンド例を省き、キーと復旧できない理由を表示してよいか。"],
+ "clarifications":[{"id":"Q1","target":"DB 変更後の失敗時に今回の --all を含めた復旧例を出す条件（D2）","ask":"dbgear の CLI 仕様決定者","question":"今回のキーで安全に復旧できない場合は、コマンド例を省き、キーと復旧できない理由を表示してよいか。","needed":"--all drop、バックアップ未作成、再作成途中、部分投入済みを含む失敗例ごとの案内方針の承認。","impact":"承認なら D2 の条件で進める。常に実行例が必要なら、削除前の退避方法と復元処理の仕様を先に決め、変更範囲を再評価する。"}],
+ "areas":["packages/dbgear/dbgear/operations.py","packages/dbgear/tests"],
+ "split":{"decision":"keep","estimatedTasks":2,"reasons":["同じ CLI の apply 実行順と失敗境界を扱い、リリース先も共通。事前検査と復旧表示は別々の PR で検証できる。"]},
+ "evidence":[
+ {"kind":"verified","repo":"dbgear","file":"README.md","location":"特徴、主なオプション 94–104 行","claim":"差分適用と復元のみという利用者向け説明。"},
+ {"kind":"verified","repo":"dbgear","file":"docs/spec_patch.md","location":"概要","claim":"通常復元と選択復元の説明。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/operations.py","location":"Operation.__init__、create_database、create_table、apply","claim":"キー決定、DB 削除とテーブル退避の順序、mapping ごとの逐次適用、dryrun の状態模擬を確認。","commit":"dc171df"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/operations.py","location":"insert_data 205–293 行","claim":"対象選択、展開、テーブル単位のコミット、datamodel なしの個別復元条件。","commit":"cd4298f"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/main.py","location":"execute 99–155 行","claim":"キーは14桁で restore-only が必要。引数検証失敗は1、apply 正常復帰は0。","commit":"64ba214"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/models/datamodel.py","location":"get_datasources","claim":"設定を展開し、通常ファイルと分割ファイルのソースを生成する。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/models/datasources/yamlsource.py","location":"load","claim":"欠落時は例外、解析は yaml.safe_load。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/models/datasources/xlsxsource.py","location":"load","claim":"ブックからテーブル名でシートを選ぶ。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/dbgear/utils/variable.py","location":"expand_variables、expand_value","claim":"未定義変数を保持する。"},
+ {"kind":"verified","repo":"dbgear","file":"packages/dbgear/tests/test_operations_dryrun.py","location":"test_prints_the_statements_of_a_normal_run、test_patch_takes_precedence_over_restore","claim":"通常実行との SQL 比較とパッチ優先の回帰確認がある。"},
+ {"kind":"assumed","claim":"二度読み禁止は同一の投入用ソースを検査後に再読しない意味と解釈し、設定やシートが異なる独立した読み込みは区別する。"}
+ ]
+}

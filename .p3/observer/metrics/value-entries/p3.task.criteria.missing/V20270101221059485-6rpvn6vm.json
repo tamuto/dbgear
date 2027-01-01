@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.task.criteria.missing",
+  "value": {
+    "id": "V20270101221059485-6rpvn6vm",
+    "at": "2027-01-01T22:10:59.484Z",
+    "value": 0,
+    "target": "261216-2s5x6/T001",
+    "milestone": "261231-8prc3",
+    "by": "ai:claude",
+    "recordedAt": "2027-01-01T22:10:59.486Z"
+  }
+}
