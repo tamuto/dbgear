@@ -138,7 +138,7 @@ class TestCommandByTarget(RecoveryTestCase):
             messages, 'apply', 'local', 'dev', '--database', 'db1', '--target', 'a', '--restore-only', '--backup-key', KEY)
         self.assertEqual(self.run_command(words), [
             'INSERT INTO db1.a (`id`, `name`) VALUES (:id, :name)',
-            f'INSERT IGNORE INTO db1.a SELECT * FROM db1.bak_a_{KEY}',
+            f'INSERT IGNORE INTO db1.a (`id`, `name`) SELECT `id`, `name` FROM db1.bak_a_{KEY}',
         ])
 
     def test_table_without_datamodel(self):
@@ -146,7 +146,7 @@ class TestCommandByTarget(RecoveryTestCase):
         messages = self.fail('INSERT IGNORE INTO db1.a', target='a', restore_backup=True)
         words = self.assert_command(
             messages, 'apply', 'local', 'dev', '--target', 'a', '--restore-only', '--backup-key', KEY, '--restore-backup')
-        self.assertEqual(self.run_command(words), [f'INSERT IGNORE INTO db1.a SELECT * FROM db1.bak_a_{KEY}'])
+        self.assertEqual(self.run_command(words), [f'INSERT IGNORE INTO db1.a (`id`, `name`) SELECT `id`, `name` FROM db1.bak_a_{KEY}'])
 
     def test_patch_is_kept(self):
         self.add_database('db1', 'a')
@@ -174,7 +174,7 @@ class TestCommandByAll(RecoveryTestCase):
         self.assertIn('- no datamodel, or sync_mode manual with --all: db1.b, db1.c', messages)
         self.assertEqual(self.run_command(words), [
             'INSERT INTO db1.a (`id`, `name`) VALUES (:id, :name)',
-            f'INSERT IGNORE INTO db1.a SELECT * FROM db1.bak_a_{KEY}',
+            f'INSERT IGNORE INTO db1.a (`id`, `name`) SELECT `id`, `name` FROM db1.bak_a_{KEY}',
         ])
 
     def test_arguments_with_spaces(self):

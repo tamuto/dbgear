@@ -91,11 +91,17 @@ def backup(conn, env: str, table: Table, ymd: str, dryrun=False):
     engine.execute(conn, sql, dryrun=dryrun)
 
 
+def _restore_column_names(table: Table):
+    # Generated columns (expression fields) are computed by the database and reject values
+    return [c.column_name for c in table.columns if c.expression is None]
+
+
 def restore(conn, env: str, table: Table, ymd: str, dryrun=False):
     sql = template_engine.render(
         'mysql_restore_table',
         env=env,
         table_name=table.table_name,
+        column_names=_restore_column_names(table),
         ymd=ymd
     )
     engine.execute(conn, sql, dryrun=dryrun)
@@ -107,6 +113,7 @@ def restore_update(conn, env: str, table: Table, ymd: str, dryrun=False):
         'mysql_restore_table_update',
         env=env,
         table_name=table.table_name,
+        column_names=_restore_column_names(table),
         ymd=ymd
     )
     engine.execute(conn, sql, dryrun=dryrun)
