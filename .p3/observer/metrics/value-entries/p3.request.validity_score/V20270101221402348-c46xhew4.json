@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.validity_score",
+  "value": {
+    "id": "V20270101221402348-c46xhew4",
+    "at": "2027-01-01T22:14:02.347Z",
+    "value": 96,
+    "target": "261216-1r6x8",
+    "milestone": "261231-8prc3",
+    "by": "human:web",
+    "recordedAt": "2027-01-01T22:14:02.349Z"
+  }
+}
