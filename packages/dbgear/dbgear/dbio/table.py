@@ -1,4 +1,6 @@
+import itertools
 import json
+import re
 from logging import getLogger
 
 from . import engine
@@ -8,6 +10,9 @@ from ..models.schema import Table
 from ..models.column import Column
 
 logger = getLogger(__name__)
+
+# 値の全体が「関数名 + 括弧」の形の文字列だけを、SQL 関数として扱う。
+SQL_FUNCTION = re.compile(r'[A-Za-z_][A-Za-z0-9_]*\(.*\)')
 
 
 def is_exist(conn, env: str, table: Table):
@@ -39,15 +44,17 @@ def create(conn, env: str, table: Table, dryrun=False):
         engine.execute(conn, sql, dryrun=dryrun)
 
 
-def _col_value(item: dict, column: Column):
+def _col_value(item: dict, column: Column, row: int):
+    """Return what to put in VALUES, or None to leave the column to the database default."""
     if column.column_name in item:
-        if item[column.column_name] is not None and type(item[column.column_name]) is str:
-            # 関数定義されている場合には、SQLに関数を埋め込む。
-            if '(' in item[column.column_name]:
-                return item[column.column_name]
+        value = item[column.column_name]
+        if type(value) is str and SQL_FUNCTION.fullmatch(value):
+            return value
         return f':{column.column_name}'
-    # FIXME データ整備ミスとなるので、例外を投げるが、事前チェックが望ましいと思う。
-    raise ValueError(f"Column '{column.column_name}' not found in item.")
+    # CREATE TABLE は default_value が空でないときだけ DEFAULT を付ける。
+    if column.nullable or column.default_value or column.auto_increment:
+        return None
+    raise ValueError(f"Required column '{column.column_name}' not found in item {row}.")
 
 
 def _col_conv(values: dict):
@@ -64,19 +71,23 @@ def insert(conn, env: str, table: Table, items: list[dict], dryrun=False):
     # Filter out generated columns (expression fields) from INSERT
     insertable_columns = [c for c in table.columns if c.expression is None]
 
-    # Prepare column names and value placeholders
-    column_names = [c.column_name for c in insertable_columns]
-    value_placeholders = [_col_value(items[0], c) for c in insertable_columns]
-    params = [_col_conv(item) for item in items]
+    # 必須カラムの欠落は、どの行も投入しないうちに検出する。
+    rows = []
+    for row, item in enumerate(items, start=1):
+        values = ((c.column_name, _col_value(item, c, row)) for c in insertable_columns)
+        columns = tuple((name, value) for name, value in values if value is not None)
+        rows.append((columns, _col_conv(item)))
 
-    sql = template_engine.render(
-        'mysql_insert_into',
-        env=env,
-        table_name=table.table_name,
-        column_names=column_names,
-        value_placeholders=value_placeholders
-    )
-    engine.execute(conn, sql, params, dryrun=dryrun)
+    # 行の順序を変えないように、同じ SQL になる行が続く区間ごとに実行する。
+    for columns, group in itertools.groupby(rows, key=lambda r: r[0]):
+        sql = template_engine.render(
+            'mysql_insert_into',
+            env=env,
+            table_name=table.table_name,
+            column_names=[name for name, _ in columns],
+            value_placeholders=[value for _, value in columns]
+        )
+        engine.execute(conn, sql, [params for _, params in group], dryrun=dryrun)
     if not dryrun:
         conn.commit()
 
