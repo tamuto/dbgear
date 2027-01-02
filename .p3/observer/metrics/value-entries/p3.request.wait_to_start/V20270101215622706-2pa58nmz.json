@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.wait_to_start",
+  "value": {
+    "id": "V20270101215622706-2pa58nmz",
+    "at": "2027-01-01T21:56:22.694Z",
+    "value": 404.51,
+    "target": "261216-jymx4",
+    "milestone": "261231-8prc3",
+    "by": "ai:claude",
+    "recordedAt": "2027-01-01T21:56:22.706Z"
+  }
+}

@@ -1,15 +1,24 @@
 ---
 id: 261216-1r6x8
 title: 初期データの SQL 関数の判定を値全体・行ごとにする
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - data
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/dbio/table.py
+  - packages/dbgear/tests
+  - docs/spec_datamodel.md
+workstreams:
+  dbgear:
+    branch: req/261216-1r6x8-sql
+lastPreflight: PF-20270101-221120-e4f5
+workStartedAt: 2027-01-01T22:30:56.789Z
+rev: 7
 createdAt: 2026-12-16T01:25:54.303Z
-updatedAt: 2026-12-16T01:25:54.303Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T22:37:37.139Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景

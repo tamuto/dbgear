@@ -1,0 +1,148 @@
+{
+  "summary": "条件付きトリガーを MySQL の IF で生成し、INSTEAD OF と部分インデックスは適用前に拒否する。全対象の検証を最初の変更より前に移せるため、1件のタスクで着手可能と判断する。",
+  "verdict": "go",
+  "validity": {
+    "score": 98,
+    "reasons": [
+      "YAML 定義を MySQL に適用する CLI の目的に沿い、条件の意味を保ちながら非対応 SQL による途中失敗を防げる。",
+      "適用前に定義の衝突を検出する既存の方針と整合する。"
+    ]
+  },
+  "feasibility": {
+    "score": 95,
+    "reasons": [
+      "既存のモデルから条件と識別名を参照でき、保存形式を変更せずに実装できる。",
+      "テンプレートと apply の処理順に変更を限定でき、実レンダリングと DB 操作のモックを使うテストがある。"
+    ]
+  },
+  "risks": [
+    "マッピングごとの検証では後続の違反時に先行 DB の変更が残り、Index 再作成の中での検証では削除が先行する。",
+    "既存テストは WHEN を正解としており、モデルのコメントも WHEN や INSTEAD OF を示す。仕様書は項目の型のみで MySQL の制約を明示していない。",
+    "261216-k8rey/T001 の案にある reset_all が構築前に DB を削除するという説明は改修前のもの。現行は構築が先だが apply と別経路なので今回の検証は及ばない。",
+    "全体検証により単一対象の適用も同じ DB の別定義で停止する。任意の本体 SQL の構文エラーまでは防げない。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+    "packages/dbgear/dbgear/operations.py",
+    "packages/dbgear/tests",
+    "docs/spec_schema.md"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "同一 CLI の MySQL 適用時の挙動を変更するため、SQL 生成、事前検証、回帰テストと仕様を一つの PR で確認できる。"
+    ]
+  },
+  "evidence": [
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "README.md",
+      "location": "特徴",
+      "claim": "環境別の適用と MySQL 用の Jinja2 テンプレートを提供する。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "docs/spec_schema.md",
+      "location": "178、370〜372行",
+      "claim": "条件とタイミングの定義がある。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+      "location": "CREATE_TRIGGER_TEMPLATE",
+      "claim": "トリガー導入時から WHEN を生成する。",
+      "commit": "3f0100a9"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+      "location": "CREATE_INDEX_TEMPLATE",
+      "claim": "部分条件を WHERE にする分岐が導入された。",
+      "commit": "613af6ce"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "386〜408行",
+      "claim": "apply は DB 選択とスキーマ構築の直後に各マッピングを処理する。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "reset_all",
+      "claim": "名前衝突の検出のため DB 再作成前に構築するよう変更された。",
+      "commit": "da9774c"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "create_table",
+      "claim": "新規テーブルの関連トリガーも個別指定時に作る。",
+      "commit": "7059ebd"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "Operation._plan_create",
+      "claim": "dryrun は通常経路で作成後の状態を模擬する。",
+      "commit": "dc171df"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/trigger.py",
+      "location": "Trigger",
+      "claim": "timing は文字列で condition は任意。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/index.py",
+      "location": "Index",
+      "claim": "partial_condition は任意の文字列。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/table.py",
+      "location": "drop_indexes、recreate_indexes",
+      "claim": "自動名を補い、再作成では先に削除する。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/test_operations_collision.py",
+      "location": "assert_database_untouched",
+      "claim": "DB 操作なしをモックで検証している。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/dbio/test_template_engine.py",
+      "location": "832、890行",
+      "claim": "条件の有無で WHEN を検証する。"
+    },
+    {
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/dbio/test_trigger.py",
+      "location": "49行",
+      "claim": "モックの SQL に WHEN がある。"
+    },
+    {
+      "kind": "assumed",
+      "claim": "対象スキーマ全体は DB 選択後の全マッピングの合成結果と解釈し、違反をまとめて報告する。"
+    }
+  ]
+}

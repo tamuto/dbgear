@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "change.lines.added",
+  "value": {
+    "id": "V20270101222525772-2sc93aq4",
+    "at": "2027-01-01T22:25:02.000Z",
+    "value": 265,
+    "target": "261216-20k1s",
+    "note": "commit 4c07c29e0bad63eaeb36eacf0af397aa5ab4bede repo dbgear",
+    "by": "ai:antigravity",
+    "recordedAt": "2027-01-01T22:25:25.772Z"
+  }
+}

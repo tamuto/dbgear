@@ -18,5 +18,8 @@ milestones:
     version: 0.44.0
     title: リリース候補版 1
     done: true
+  - id: 261231-8prc3
+    version: 0.45.0
+    title: リリース候補版2
 branchPattern: req/{id}-{slug}
 dataFormat: 2

@@ -127,14 +127,14 @@ SELECT * FROM {{ env }}.{{ table_name }}
 
 # RESTORE TABLE template (INSERT IGNORE SELECT)
 RESTORE_TABLE_TEMPLATE = """
-INSERT IGNORE INTO {{ env }}.{{ table_name }}
-SELECT * FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
+INSERT IGNORE INTO {{ env }}.{{ table_name }} ({{ column_names | join_columns }})
+SELECT {{ column_names | join_columns }} FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
 """
 
 # RESTORE TABLE with UPDATE template (REPLACE INTO SELECT)
 RESTORE_TABLE_UPDATE_TEMPLATE = """
-REPLACE INTO {{ env }}.{{ table_name }}
-SELECT * FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
+REPLACE INTO {{ env }}.{{ table_name }} ({{ column_names | join_columns }})
+SELECT {{ column_names | join_columns }} FROM {{ env }}.bak_{{ table_name }}_{{ ymd }}
 """
 
 # CHECK BACKUP EXISTS template
@@ -189,9 +189,16 @@ CREATE TRIGGER {{ env }}.{{ trigger.trigger_name }}
 {{ trigger.timing }} {{ trigger.event }} ON {{ env }}.{{ trigger.table_name }}
 FOR EACH ROW
 {% if trigger.condition %}
-WHEN ({{ trigger.condition }})
-{% endif -%}
+{# MySQL には WHEN 句が無いので、本体を IF で囲む #}
+{% set body = trigger.body.rstrip() %}
+BEGIN
+  IF ({{ trigger.condition }}) THEN
+    {{ body }}{{ '' if body.endswith(';') else ';' }}
+  END IF;
+END
+{%- else %}
 {{ trigger.body }}
+{%- endif %}
 """
 
 # DROP TRIGGER template
@@ -202,6 +209,12 @@ DROP TRIGGER IF EXISTS {{ env }}.{{ trigger_name }}
 # CHECK TRIGGER EXISTS template
 CHECK_TRIGGER_EXISTS_TEMPLATE = """
 SELECT TRIGGER_NAME FROM information_schema.triggers
+WHERE trigger_schema = :env AND trigger_name = :trigger_name
+"""
+
+# GET TRIGGER TABLE template
+GET_TRIGGER_TABLE_TEMPLATE = """
+SELECT EVENT_OBJECT_TABLE FROM information_schema.triggers
 WHERE trigger_schema = :env AND trigger_name = :trigger_name
 """
 
@@ -282,6 +295,7 @@ template_engine.add_template('mysql_check_view_dependency_exists', CHECK_VIEW_DE
 template_engine.add_template('mysql_create_trigger', CREATE_TRIGGER_TEMPLATE)
 template_engine.add_template('mysql_drop_trigger', DROP_TRIGGER_TEMPLATE)
 template_engine.add_template('mysql_check_trigger_exists', CHECK_TRIGGER_EXISTS_TEMPLATE)
+template_engine.add_template('mysql_get_trigger_table', GET_TRIGGER_TABLE_TEMPLATE)
 template_engine.add_template('mysql_create_procedure', CREATE_PROCEDURE_TEMPLATE)
 template_engine.add_template('mysql_create_function', CREATE_FUNCTION_TEMPLATE)
 template_engine.add_template('mysql_drop_procedure', DROP_PROCEDURE_TEMPLATE)

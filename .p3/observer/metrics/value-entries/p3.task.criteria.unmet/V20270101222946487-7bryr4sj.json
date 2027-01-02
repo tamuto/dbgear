@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.task.criteria.unmet",
+  "value": {
+    "id": "V20270101222946487-7bryr4sj",
+    "at": "2027-01-01T22:29:46.469Z",
+    "value": 0,
+    "target": "261216-yf6zk/T001",
+    "milestone": "261231-8prc3",
+    "by": "ai:antigravity",
+    "recordedAt": "2027-01-01T22:29:46.487Z"
+  }
+}

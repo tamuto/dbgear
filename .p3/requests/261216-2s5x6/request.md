@@ -1,15 +1,23 @@
 ---
 id: 261216-2s5x6
 title: apply の事前チェックと失敗時の復旧方法の表示
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - apply
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/operations.py
+  - packages/dbgear/tests
+workstreams:
+  dbgear:
+    branch: req/261216-2s5x6-apply
+lastPreflight: PF-20270101-215941-95c3
+workStartedAt: 2027-01-01T22:04:21.812Z
+rev: 7
 createdAt: 2026-12-16T01:25:54.413Z
-updatedAt: 2026-12-16T01:25:54.413Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T22:17:16.219Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景

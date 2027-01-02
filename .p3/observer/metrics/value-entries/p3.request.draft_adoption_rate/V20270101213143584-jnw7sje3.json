@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.draft_adoption_rate",
+  "value": {
+    "id": "V20270101213143584-jnw7sje3",
+    "at": "2027-01-01T21:31:43.584Z",
+    "value": 100,
+    "target": "261216-k8rey",
+    "milestone": "261231-8prc3",
+    "by": "human:web",
+    "recordedAt": "2027-01-01T21:31:43.584Z"
+  }
+}

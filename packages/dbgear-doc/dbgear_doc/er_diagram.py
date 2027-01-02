@@ -5,6 +5,7 @@ Provides SVG and draw.io format output for database schema visualization.
 """
 
 import logging
+from collections import deque
 from pathlib import Path
 
 from in4viz import Table as In4vizTable, Column as In4vizColumn, LineType, Cardinality
@@ -25,14 +26,18 @@ def collect_related_tables(
     visited: set[str] | None = None
 ) -> set[str]:
     """
-    Recursively collect related tables across schemas.
+    Collect related tables across schemas by breadth-first search.
+
+    Each table is reached first by its shortest path, so every table within
+    ``level`` hops is collected regardless of relation or table order.
 
     Args:
         all_tables: Dictionary of tables keyed by ``"schema.table"``
         start_qkey: Qualified key (``"schema.table"``) of the starting table
         direction: 'referenced_by' (tables that reference this) or 'references' (tables this references)
         level: How many levels deep to search
-        visited: Set of already visited qualified keys
+        visited: Set of already visited qualified keys; updated in place.
+            Tables already in it are not searched beyond.
 
     Returns:
         Set of qualified keys including the start table
@@ -44,36 +49,40 @@ def collect_related_tables(
         return visited
 
     visited.add(start_qkey)
+    queue: deque[tuple[str, int]] = deque([(start_qkey, 0)])
 
-    if level == 0:
-        return visited
+    while queue:
+        current_qkey, distance = queue.popleft()
+        if distance >= level:
+            continue
 
-    start_table = all_tables.get(start_qkey)
-    if not start_table:
-        return visited
+        current_table = all_tables.get(current_qkey)
+        if not current_table:
+            continue
 
-    if direction == 'references':
-        # Collect tables that this table references (via foreign keys)
-        for relation in start_table.relations:
-            target_qkey = f"{relation.target.schema_name}.{relation.target.table_name}"
-            if target_qkey in all_tables:
-                collect_related_tables(
-                    all_tables, target_qkey, direction, level - 1, visited
-                )
+        neighbor_qkeys: list[str] = []
+        if direction == 'references':
+            # Tables that this table references (via foreign keys)
+            for relation in current_table.relations:
+                target_qkey = f"{relation.target.schema_name}.{relation.target.table_name}"
+                if target_qkey in all_tables:
+                    neighbor_qkeys.append(target_qkey)
 
-    elif direction == 'referenced_by':
-        start_schema, start_table_name = start_qkey.split('.', 1)
-        # Collect tables that reference this table
-        for qkey, table in all_tables.items():
-            if qkey in visited:
-                continue
-            for relation in table.relations:
-                if (relation.target.schema_name == start_schema
-                        and relation.target.table_name == start_table_name):
-                    collect_related_tables(
-                        all_tables, qkey, direction, level - 1, visited
-                    )
-                    break
+        elif direction == 'referenced_by':
+            current_schema, current_table_name = current_qkey.split('.', 1)
+            # Tables that reference this table
+            for qkey, table in all_tables.items():
+                if any(
+                    relation.target.schema_name == current_schema
+                    and relation.target.table_name == current_table_name
+                    for relation in table.relations
+                ):
+                    neighbor_qkeys.append(qkey)
+
+        for qkey in neighbor_qkeys:
+            if qkey not in visited:
+                visited.add(qkey)
+                queue.append((qkey, distance + 1))
 
     return visited
 

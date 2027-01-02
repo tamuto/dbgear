@@ -1,0 +1,292 @@
+{
+  "id": "PF-20270101-215941-95c3",
+  "requestId": "261216-2s5x6",
+  "engine": "codex",
+  "status": "completed",
+  "startedAt": "2027-01-01T21:59:41.042Z",
+  "startedBy": "human:web",
+  "log": [
+    {
+      "kind": "info",
+      "text": "ChatGPT プランで動かします",
+      "at": "2027-01-01T21:59:41.932Z"
+    },
+    {
+      "kind": "info",
+      "text": "パスの対応（Docker のホストから見たパス）:",
+      "at": "2027-01-01T21:59:41.949Z"
+    },
+    {
+      "kind": "info",
+      "text": "  参照先 dbgear → コンテナ /workspace/dbgear（codex.pathMap の対応あり。コンテナのマウントとも一致）",
+      "at": "2027-01-01T21:59:41.949Z"
+    },
+    {
+      "kind": "info",
+      "text": "  データ → コンテナ /data（codex.pathMap の対応あり。コンテナのマウントとも一致）",
+      "at": "2027-01-01T21:59:41.949Z"
+    },
+    {
+      "kind": "info",
+      "text": "コンテナのイメージを確かめています",
+      "at": "2027-01-01T21:59:41.949Z"
+    },
+    {
+      "kind": "info",
+      "text": "Codex codex-cli 0.180.0",
+      "at": "2027-01-01T21:59:42.394Z"
+    },
+    {
+      "kind": "info",
+      "text": "使用量: ChatGPT プランでは取得できません（上限に当たると失敗として知らせます）",
+      "at": "2027-01-01T21:59:42.809Z"
+    },
+    {
+      "kind": "info",
+      "text": "スレッドを立てました (model: gpt-6.3-astra)",
+      "at": "2027-01-01T21:59:44.051Z"
+    },
+    {
+      "kind": "message",
+      "text": "まず dbgear の文書と現行コードを読み、事前チェックを入れる位置と、失敗時に実際に使える復旧手順を確認します。",
+      "at": "2027-01-01T21:59:47.978Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; head -60 docs/index.md; head -50 README.md; grep -nE 'apply|restore' README.md docs/index.md; git log --oneline -10 -- packages/dbgear/dbgear/operations.py\"",
+      "at": "2027-01-01T21:59:49.316Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd packages/dbgear; grep -nE '\"'^def |apply|backup|restore|datamodel|ymd|target|database|dryrun'\"' dbgear/operations.py; rg -n 'restore-only|operations.apply|def apply\\\\(' dbgear; ls tests | grep -E 'apply|operation'; head -25 ../../docs/spec_patch.md\"",
+      "at": "2027-01-01T21:59:53.023Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd packages/dbgear/dbgear; sed -n '94,108p;124,136p;210,267p;395,402p' operations.py; sed -n '20,39p;92,157p' main.py; rg -n 'def (load_data|read_data|.*source)|class DataModel' ; git log --oneline -- operations.py | grep -Ei 'backup|restore|drop'; for id in 261216-{8hsvm,k8rey,jymx4,dnww2}; do cd /data/requests/\"'$id; head -4 request.md; grep -A3 '\"'変更の記録' tasks/T001.md |head; done\"",
+      "at": "2027-01-01T21:59:58.506Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd packages/dbgear/dbgear; sed -n '1,34p;112,163p' models/datamodel.py; sed -n '32,46p' operations.py; rg -n 'def expand_variables|def load\\\\(' models/datasource.py utils; git show --stat dc171df |head -15; git show --stat cd4298f |head; for id in 261216-{8hsvm,k8rey,jymx4,dnww2}; do tail -5 /data/requests/\"'$id/tasks/T001.md |cut -c1-200; done; grep -nE '\"'restore-only|backup-key' ../../..//docs/spec_patch.md; tail -20 main.py\"",
+      "at": "2027-01-01T22:00:03.780Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd packages/dbgear/dbgear; rg -n 'def load|exists|open\\\\(|except|return \\\\[' models/datasources; head -42 utils/variable.py; git log -3 --oneline -- main.py; rg -n 'insert_data|def test' ../tests/test_operations_dryrun.py |head; head -18 /data/requests/261216-dnww2/tasks/T001.md; sed -n '94,104p' ../../../README.md\"",
+      "at": "2027-01-01T22:00:07.784Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd packages/dbgear/dbgear; sed -n '22,43p' models/datasources/yamlsource.py; sed -n '25,47p' models/datasources/xlsxsource.py; git log -2 --oneline -- models/datasources/yamlsource.py; git show 64ba214 -- main.py|head -15; rg -n 'restore-only|all delta' ../README.md|head; head -19 /data/requests/261216-8hsvm/tasks/T001.md; ls /data/requests/261216-2s5x6/preflight/PF-20270101-215941-95c3\"",
+      "at": "2027-01-01T22:00:13.064Z"
+    },
+    {
+      "kind": "message",
+      "text": "`--all drop` では `--restore-only` を付けてもデータベースの削除処理に入ります。そのまま復旧例を表示すると再度データを失う恐れがあるため、この場合の案内を確認事項にし、事前チェックは独立して進められるように整理します。",
+      "at": "2027-01-01T22:00:16.708Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd /data/requests/261216-2s5x6/preflight/PF-20270101-215941-95c3\nmkdir -p drafts ui\necho '{\\\"needed\\\":false,\\\"reason\\\":\\\"CLI の処理とエラーログのみが対象で、画面の変更はない。\\\",\\\"targets\\\":[],\\\"items\\\":[]}' > ui/index.json\ncat > assessment.json <<'EOF'\n{\n \\\"summary\\\":\\\"投入対象を全データベース分まとめて検査し、展開済みデータを再利用する変更は着手できる。復旧例に元の --all drop を含めると、現行実装では再びデータベースを削除する。復旧可能な範囲に応じて案内を変える方針を確認してから復旧表示を確定する。\\\",\n \\\"verdict\\\":\\\"clarify\\\",\n \\\"validity\\\":{\\\"score\\\":94,\\\"reasons\\\":[\\\"ローカル開発用の初期データ適用で、入力不備による既存データの消失や部分適用を予防できる。\\\",\\\"既存の復元機能を使う際のキー調査と転記の負担を減らせる。\\\"]},\n \\\"feasibility\\\":{\\\"score\\\":82,\\\"reasons\\\":[\\\"apply で対象を先に列挙し、insert_data 内の取得・展開を前倒しできる。既存の依存順と同期モードを維持できる。\\\",\\\"Operation.ymd と apply の引数から例を組み立てられるが、実際の変更とバックアップ成功を追跡する必要がある。\\\",\\\"261216-dnww2 は既に反映済み。apply の例外は CLI に伝播するため、事前チェック失敗を例外で通知できる。\\\"]},\n \\\"risks\\\":[\n \\\"README の「スキーマ再作成なし」という説明と異なり、restore_only が抑止するのは create_table で、create_database は呼ばれる。--all drop は既存 DB とその中のバックアップも削除する。README の delta は差分適用とあるが、現行 create_table は既存対象をバックアップして再作成する。\\\",\n \\\"要望の前提と異なり、新規作成や index_only では今回のバックアップがない。作成途中の失敗では元テーブル自体がなく、restore-only では再作成できない。\\\",\n \\\"restore-only でも初期データ投入を通り、途中までコミット済みのテーブルへの再投入が起こり得る。drop_create は復元せず、一括時の manual は対象外で、datamodel のない個別対象は --restore-backup 等が必要。通常復元で全件戻るという spec_patch の説明は全モードに適用できない。\\\",\n \\\"全件保持でメモリ使用量が増える。同一ファイルでもテナント設定や Excel の対象シートが違うため、ファイル名だけをキーに展開済みデータを共有すると誤投入になる。\\\",\n \\\"未定義変数は現行仕様で文字列として残る。読み込み・展開成功だけでは列不一致や制約違反を検出できない。\\\"\n ],\n \\\"questions\\\":[\\\"今回のキーで安全に復旧できない場合は、コマンド例を省き、キーと復旧できない理由を表示してよいか。\\\"],\n \\\"clarifications\\\":[{\\\"id\\\":\\\"Q1\\\",\\\"target\\\":\\\"DB 変更後の失敗時に今回の --all を含めた復旧例を出す条件（D2）\\\",\\\"ask\\\":\\\"dbgear の CLI 仕様決定者\\\",\\\"question\\\":\\\"今回のキーで安全に復旧できない場合は、コマンド例を省き、キーと復旧できない理由を表示してよいか。\\\",\\\"needed\\\":\\\"--all drop、バックアップ未作成、再作成途中、部分投入済みを含む失敗例ごとの案内方針の承認。\\\",\\\"impact\\\":\\\"承認なら D2 の条件で進める。常に実行例が必要なら、削除前の退避方法と復元処理の仕様を先に決め、変更範囲を再評価する。\\\"}],\n \\\"areas\\\":[\\\"packages/dbgear/dbgear/operations.py\\\",\\\"packages/dbgear/tests\\\"],\n \\\"split\\\":{\\\"decision\\\":\\\"keep\\\",\\\"estimatedTasks\\\":2,\\\"reasons\\\":[\\\"同じ CLI の apply 実行順と失敗境界を扱い、リリース先も共通。事前検査と復旧表示は別々の PR で検証できる。\\\"]},\n \\\"evidence\\\":[\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"README.md\\\",\\\"location\\\":\\\"特徴、主なオプション 94–104 行\\\",\\\"claim\\\":\\\"差分適用と復元のみという利用者向け説明。\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"docs/spec_patch.md\\\",\\\"location\\\":\\\"概要\\\",\\\"claim\\\":\\\"通常復元と選択復元の説明。\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/operations.py\\\",\\\"location\\\":\\\"Operation.__init__、create_database、create_table、apply\\\",\\\"claim\\\":\\\"キー決定、DB 削除とテーブル退避の順序、mapping ごとの逐次適用、dryrun の状態模擬を確認。\\\",\\\"commit\\\":\\\"dc171df\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/operations.py\\\",\\\"location\\\":\\\"insert_data 205–293 行\\\",\\\"claim\\\":\\\"対象選択、展開、テーブル単位のコミット、datamodel なしの個別復元条件。\\\",\\\"commit\\\":\\\"cd4298f\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/main.py\\\",\\\"location\\\":\\\"execute 99–155 行\\\",\\\"claim\\\":\\\"キーは14桁で restore-only が必要。引数検証失敗は1、apply 正常復帰は0。\\\",\\\"commit\\\":\\\"64ba214\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/models/datamodel.py\\\",\\\"location\\\":\\\"get_datasources\\\",\\\"claim\\\":\\\"設定を展開し、通常ファイルと分割ファイルのソースを生成する。\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/models/datasources/yamlsource.py\\\",\\\"location\\\":\\\"load\\\",\\\"claim\\\":\\\"欠落時は例外、解析は yaml.safe_load。\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/models/datasources/xlsxsource.py\\\",\\\"location\\\":\\\"load\\\",\\\"claim\\\":\\\"ブックからテーブル名でシートを選ぶ。\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/dbgear/utils/variable.py\\\",\\\"location\\\":\\\"expand_variables、expand_value\\\",\\\"claim\\\":\\\"未定義変数を保持する。\\\"},\n {\\\"kind\\\":\\\"verified\\\",\\\"repo\\\":\\\"dbgear\\\",\\\"file\\\":\\\"packages/dbgear/tests/test_operations_dryrun.py\\\",\\\"location\\\":\\\"test_prints_the_statements_of_a_normal_run、test_patch_takes_precedence_over_restore\\\",\\\"claim\\\":\\\"通常実行との SQL 比較とパッチ優先の回帰確認がある。\\\"},\n {\\\"kind\\\":\\\"assumed\\\",\\\"claim\\\":\\\"二度読み禁止は同一の投入用ソースを検査後に再読しない意味と解釈し、設定やシートが異なる独立した読み込みは区別する。\\\"}\n ]\n}\nEOF\"",
+      "at": "2027-01-01T22:00:49.703Z"
+    },
+    {
+      "kind": "command",
+      "text": "$ /bin/bash -lc \"cd /workspace/dbgear; cd /data/requests/261216-2s5x6/preflight/PF-20270101-215941-95c3\ncat > drafts/D1.md <<'EOF'\n---\nkey: D1\ntitle: apply の全投入対象を DB 変更前に検査し展開結果を再利用する\nrepo: dbgear\nareas: [packages/dbgear/dbgear/operations.py, packages/dbgear/tests]\ndependsOn: []\nacceptanceCriteria:\n  - 後続の対象 DB にだけ入力不備がある場合も、すべての DB で変更 SQL とコミットがゼロになる。\n  - テーブル未定義、ファイル欠落、解析失敗、変数展開例外が混在すると、同一モデル内の問題も含めて特定可能な全件が DB 名・テーブル名・判明したファイル名と原因付きでログに出る。\n  - 事前検査失敗時は CLI が終了コード 1 で止まり、復旧コマンドは表示されない。\n  - 指定外の DB・テーブル、一括時の manual、no_restore と index_only の入力不備は処理を妨げず、個別指定の manual と restore_only の投入対象は検査される。\n  - 正常時は分割ソースを含め各投入用ソースの読み込みと展開が各1回で、検査時の値が設定別に混ざらず既存の依存順で投入される。\n  - DB をモックした回帰テストを追加し、dryrun とパッチ復元を含む既存テストが通る。\ninclude: true\n---\n\napply で対象 mapping のスキーマ構築と投入準備をすべて終えてから変更に進む。対象選択を検査と投入で共有し、テーブル不在でもソースの検査を続ける。列挙・読み込み・展開の失敗を区別し、処理可能な次のソースやモデルへ進み、最後にまとめて失敗を通知する。\n\ninsert_data は準備済みの結果を使い、従来の同期モード、パッチ優先、モデルなしの個別復元とコミット順を保つ。未定義変数の扱いは変えない。終了コードのために正常復帰で失敗を返さない。\n\n## 判断の根拠\n- dbgear:packages/dbgear/dbgear/operations.py の apply は mapping ごとに create_database から insert_data まで進むため、検査はループ全体に先行させる。\n- dbgear:packages/dbgear/dbgear/models/datamodel.py の get_datasources は設定別に分割ソースも列挙する。\n- dbgear:packages/dbgear/dbgear/main.py の execute は apply が正常復帰すると 0 を返す。\n\n## 未確認\n- 全対象の展開結果を保持する場合の実データでのメモリ使用量。\nEOF\ncat > drafts/D2.md <<'EOF'\n---\nkey: D2\ntitle: apply の変更後の例外にバックアップキーと復旧可能な範囲を表示する\nrepo: dbgear\nareas: [packages/dbgear/dbgear/operations.py, packages/dbgear/tests]\ndependsOn: [D1]\nacceptanceCriteria:\n  - 実変更後の失敗では自動生成または指定された Operation.ymd がエラーログに出て、元の例外がそのまま再送出される。\n  - 復元可能な個別対象では今回の deploy・env・指定された --database・--target と --restore-only --backup-key に実際のキーを付けた CLI 例が出る。\n  - 一括復元可能な場合は --all delta を含み、省略した --database を補わず、空白を含む引数も元の単位で解析できる例が出る。\n  - --all drop や退避未完了、復元先欠落、再投入が危険な場合には危険な実行例が出ず、復旧を妨げる理由が表示される。\n  - 事前検査失敗、変更前の接続・照会失敗、dryrun、正常終了では復旧案内が出ない。\n  - 複数 DB の途中失敗と DDL・投入中の失敗をモックで再現するテストを追加し、既存テストが通る。\ninclude: true\n---\n\nQ1 で安全に復元できない場合の例外扱いが承認された場合の案。D1 の準備完了後、実際に成功した変更、退避先、復元先の存在と投入状況を実行単位で追跡する。後続 DB で失敗しても先行 DB の変更を考慮する。復元可能性を判断できない場合もキーだけで退避成功を断定せず、対象と確認が必要な理由を示す。\n\n例は CLI の引数規則と同期モードに合わせ、モデルなしの個別復元には必要に応じて --restore-backup を含める。ログのために復旧処理を実行したり、元の例外を置き換えたりしない。\n\n## 判断の根拠\n- dbgear:packages/dbgear/dbgear/operations.py の apply・create_database は restore_only 時も --all drop で DB を削除する。create_table のバックアップは既存テーブルに限られる。\n- dbgear:packages/dbgear/dbgear/operations.py の insert_data は初期投入と復元を同じ経路で処理し、モデル単位でコミットする。\n- dbgear:packages/dbgear/dbgear/main.py の execute は --backup-key と --restore-backup の併用条件を検証する。\n\n## 未確認\n- Q1 の案内方針。常に復旧例を要求する場合は、この案のまま着手しない。\nEOF\npython - <<'PY'\nimport json,pathlib\nfor f in pathlib.Path('.').glob('**/*.json'):\n if f.name in ('assessment.json','index.json'): json.loads(f.read_text());print(f)\nimport yaml\nfor f in pathlib.Path('drafts').glob('*.md'):print(yaml.safe_load(f.read_text().split('---')[1])['key'])\nPY\"",
+      "at": "2027-01-01T22:01:21.473Z"
+    },
+    {
+      "kind": "message",
+      "text": "評価結果は **clarify（要確認）** です。事前チェックは実装可能ですが、現行の `--all drop` は `--restore-only` を付けても DB を削除するため、安全に復旧できない場合の案内方針を確認事項にしました。\n\n評価結果とタスク案2件を指定先に保存しました。画面変更はありません。",
+      "at": "2027-01-01T22:01:25.469Z"
+    },
+    {
+      "kind": "info",
+      "text": "完了 (101.4s, 8 commands, 変更 0 files)",
+      "at": "2027-01-01T22:01:25.474Z"
+    }
+  ],
+  "scope": [
+    {
+      "name": "dbgear",
+      "mount": "dbgear",
+      "role": "本体",
+      "readFirst": true,
+      "status": "ok",
+      "history": {
+        "status": "ok"
+      }
+    }
+  ],
+  "ui": {
+    "status": "not_needed",
+    "needed": false,
+    "reason": "CLI の処理とエラーログのみが対象で、画面の変更はない。",
+    "targets": [],
+    "items": [],
+    "problems": []
+  },
+  "input": {
+    "title": "apply の事前チェックと失敗時の復旧方法の表示",
+    "body": "## 背景\n\n`apply` は、テーブルをすべて作り直した（backup → drop → create）後に初期データを投入する。投入の途中で例外が起きると処理全体が止まり、空のテーブルが残る（コードレビューでの指摘）。\n\n- 例: datamodel に対応するテーブルがスキーマに無いと KeyError（`operations.py` の `insert_data` の `schema.tables[dm.table_name]`）、データソースのファイルが無い・壊れている\n- データはバックアップテーブル `bak_<table>_<ymd>` に残っているが、戻すには `<ymd>` を自分で調べて `--restore-only --backup-key` を指定する必要がある\n\n## 決めたこと\n\n- **事前チェック**: DB を変更する前に、投入の対象になる datamodel について次を確かめる。問題があれば全部をログに出し、**何も変更せずに** 止める\n  - datamodel に対応するテーブルがスキーマにある\n  - データソースを読める（ファイルがある・読み込みと変数の展開ができる）。事前チェックで読んだ結果は投入にそのまま使い、同じファイルを二度読まない\n- **復旧方法の表示**: それでも DB を変更した後に失敗したら、例外をそのまま上げる前に、使ったバックアップのキー（`<ymd>`）と、そのキーで戻すための `dbgear apply ... --restore-only --backup-key <ymd>` の実行例（今回の deploy・env・`--database`・`--target` / `--all` を入れたもの）をエラーのログに出す\n\n## 直す場所\n\n- `packages/dbgear/dbgear/operations.py`（`apply`・`insert_data` と事前チェック）\n\n## 関係する要望\n\n- 261216-dnww2（CLI の失敗時に終了コード 1 を返す）: 事前チェックで止まったときの終了コードはそちらの決まりに従う。この要望はそれを待たずに進められる\n\n## 完了条件\n\n- スキーマに無いテーブルの datamodel や読めないデータソースがあると、DB を変更せずに、問題を全部示して止まる\n- DB を変更した後に失敗すると、バックアップのキーと復旧のコマンド例がログに出る\n- テスト（DB 接続をモックにしたものでよい）を追加し、既存のテストが通る",
+    "children": []
+  },
+  "before": "draft",
+  "owner": {
+    "instance": "d212df0fc9ae8fe613f62af0",
+    "boot": "719a46a1-e457-4ccd-8a3d-5523c757ddfb",
+    "pidNs": "4026532514",
+    "pid": 7,
+    "start": "74097909"
+  },
+  "assessment": {
+    "summary": "投入対象を全データベース分まとめて検査し、展開済みデータを再利用する変更は着手できる。復旧例に元の --all drop を含めると、現行実装では再びデータベースを削除する。復旧可能な範囲に応じて案内を変える方針を確認してから復旧表示を確定する。",
+    "verdict": "clarify",
+    "validity": {
+      "score": 94,
+      "reasons": [
+        "ローカル開発用の初期データ適用で、入力不備による既存データの消失や部分適用を予防できる。",
+        "既存の復元機能を使う際のキー調査と転記の負担を減らせる。"
+      ]
+    },
+    "feasibility": {
+      "score": 82,
+      "reasons": [
+        "apply で対象を先に列挙し、insert_data 内の取得・展開を前倒しできる。既存の依存順と同期モードを維持できる。",
+        "Operation.ymd と apply の引数から例を組み立てられるが、実際の変更とバックアップ成功を追跡する必要がある。",
+        "261216-dnww2 は既に反映済み。apply の例外は CLI に伝播するため、事前チェック失敗を例外で通知できる。"
+      ]
+    },
+    "risks": [
+      "README の「スキーマ再作成なし」という説明と異なり、restore_only が抑止するのは create_table で、create_database は呼ばれる。--all drop は既存 DB とその中のバックアップも削除する。README の delta は差分適用とあるが、現行 create_table は既存対象をバックアップして再作成する。",
+      "要望の前提と異なり、新規作成や index_only では今回のバックアップがない。作成途中の失敗では元テーブル自体がなく、restore-only では再作成できない。",
+      "restore-only でも初期データ投入を通り、途中までコミット済みのテーブルへの再投入が起こり得る。drop_create は復元せず、一括時の manual は対象外で、datamodel のない個別対象は --restore-backup 等が必要。通常復元で全件戻るという spec_patch の説明は全モードに適用できない。",
+      "全件保持でメモリ使用量が増える。同一ファイルでもテナント設定や Excel の対象シートが違うため、ファイル名だけをキーに展開済みデータを共有すると誤投入になる。",
+      "未定義変数は現行仕様で文字列として残る。読み込み・展開成功だけでは列不一致や制約違反を検出できない。"
+    ],
+    "questions": [
+      "今回のキーで安全に復旧できない場合は、コマンド例を省き、キーと復旧できない理由を表示してよいか。"
+    ],
+    "clarifications": [
+      {
+        "id": "Q1",
+        "target": "DB 変更後の失敗時に今回の --all を含めた復旧例を出す条件（D2）",
+        "ask": "dbgear の CLI 仕様決定者",
+        "question": "今回のキーで安全に復旧できない場合は、コマンド例を省き、キーと復旧できない理由を表示してよいか。",
+        "needed": "--all drop、バックアップ未作成、再作成途中、部分投入済みを含む失敗例ごとの案内方針の承認。",
+        "impact": "承認なら D2 の条件で進める。常に実行例が必要なら、削除前の退避方法と復元処理の仕様を先に決め、変更範囲を再評価する。"
+      }
+    ],
+    "areas": [
+      "packages/dbgear/dbgear/operations.py",
+      "packages/dbgear/tests"
+    ],
+    "evidence": [
+      {
+        "claim": "差分適用と復元のみという利用者向け説明。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "README.md",
+        "location": "特徴、主なオプション 94–104 行"
+      },
+      {
+        "claim": "通常復元と選択復元の説明。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "docs/spec_patch.md",
+        "location": "概要"
+      },
+      {
+        "claim": "キー決定、DB 削除とテーブル退避の順序、mapping ごとの逐次適用、dryrun の状態模擬を確認。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/operations.py",
+        "location": "Operation.__init__、create_database、create_table、apply",
+        "commit": "dc171df"
+      },
+      {
+        "claim": "対象選択、展開、テーブル単位のコミット、datamodel なしの個別復元条件。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/operations.py",
+        "location": "insert_data 205–293 行",
+        "commit": "cd4298f"
+      },
+      {
+        "claim": "キーは14桁で restore-only が必要。引数検証失敗は1、apply 正常復帰は0。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/main.py",
+        "location": "execute 99–155 行",
+        "commit": "64ba214"
+      },
+      {
+        "claim": "設定を展開し、通常ファイルと分割ファイルのソースを生成する。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/models/datamodel.py",
+        "location": "get_datasources"
+      },
+      {
+        "claim": "欠落時は例外、解析は yaml.safe_load。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/models/datasources/yamlsource.py",
+        "location": "load"
+      },
+      {
+        "claim": "ブックからテーブル名でシートを選ぶ。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/models/datasources/xlsxsource.py",
+        "location": "load"
+      },
+      {
+        "claim": "未定義変数を保持する。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/dbgear/utils/variable.py",
+        "location": "expand_variables、expand_value"
+      },
+      {
+        "claim": "通常実行との SQL 比較とパッチ優先の回帰確認がある。",
+        "kind": "verified",
+        "repo": "dbgear",
+        "file": "packages/dbgear/tests/test_operations_dryrun.py",
+        "location": "test_prints_the_statements_of_a_normal_run、test_patch_takes_precedence_over_restore"
+      },
+      {
+        "claim": "二度読み禁止は同一の投入用ソースを検査後に再読しない意味と解釈し、設定やシートが異なる独立した読み込みは区別する。",
+        "kind": "assumed"
+      }
+    ],
+    "split": {
+      "decision": "keep",
+      "estimatedTasks": 2,
+      "reasons": [
+        "同じ CLI の apply 実行順と失敗境界を扱い、リリース先も共通。事前検査と復旧表示は別々の PR で検証できる。"
+      ]
+    }
+  },
+  "finishedAt": "2027-01-01T22:01:25.796Z",
+  "materialization": {
+    "created": {
+      "D1": "T001",
+      "D2": "T002"
+    },
+    "done": true,
+    "workstreams": {
+      "add": {
+        "dbgear": {
+          "branch": "req/261216-2s5x6-apply"
+        }
+      },
+      "noGit": []
+    }
+  },
+  "materialized": [
+    "T001",
+    "T002"
+  ]
+}

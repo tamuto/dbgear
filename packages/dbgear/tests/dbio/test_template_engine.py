@@ -641,22 +641,25 @@ class TestTemplateEngine(unittest.TestCase):
         self.assertIn('CREATE TABLE production.bak_orders_20240621', backup_sql)
         self.assertIn('SELECT * FROM production.orders', backup_sql)
 
-        # Test RESTORE TABLE
-        restore_sql = template_engine.render(
-            'mysql_restore_table',
-            env='production',
-            table_name='orders',
-            ymd='20240621'
-        )
+        # Test RESTORE TABLE (INSERT IGNORE and REPLACE)
+        for template_name, verb in (
+                ('mysql_restore_table', 'INSERT IGNORE'),
+                ('mysql_restore_table_update', 'REPLACE')):
+            restore_sql = template_engine.render(
+                template_name,
+                env='production',
+                table_name='orders',
+                column_names=['id', 'order'],
+                ymd='20240621'
+            )
 
-        self.assertIsInstance(restore_sql, str)
-        self.assertTrue(len(restore_sql) > 0)
+            print(f"\n=== Restore Table ({verb}) ===")
+            print(restore_sql)
 
-        print("\n=== Restore Table ===")
-        print(restore_sql)
-
-        self.assertIn('INSERT IGNORE INTO production.orders', restore_sql)
-        self.assertIn('SELECT * FROM production.bak_orders_20240621', restore_sql)
+            self.assertEqual(
+                ' '.join(restore_sql.split()),
+                f'{verb} INTO production.orders (`id`, `order`) '
+                'SELECT `id`, `order` FROM production.bak_orders_20240621')
 
         # Test CHECK BACKUP EXISTS
         check_backup_sql = template_engine.render('mysql_check_backup_exists')
@@ -829,7 +832,8 @@ class TestTemplateEngine(unittest.TestCase):
         self.assertIn('CREATE TRIGGER testdb.audit_trigger', create_sql)
         self.assertIn('AFTER INSERT ON testdb.users', create_sql)
         self.assertIn('FOR EACH ROW', create_sql)
-        self.assertIn('WHEN (NEW.status = "active")', create_sql)
+        self.assertIn('IF (NEW.status = "active") THEN', create_sql)
+        self.assertNotIn('WHEN', create_sql)
         self.assertIn('INSERT INTO audit_log', create_sql)
 
         # Test DROP TRIGGER

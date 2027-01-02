@@ -4,7 +4,12 @@ import os
 import yaml
 
 from dbgear.models.mapping import MappingManager, Mapping
-from dbgear.models.exceptions import DBGearEntityRemovalError
+from dbgear.models.schema import Schema, SchemaManager
+from dbgear.models.table import Table
+from dbgear.models.view import View
+from dbgear.models.trigger import Trigger
+from dbgear.models.procedure import Procedure
+from dbgear.models.exceptions import DBGearEntityExistsError, DBGearEntityRemovalError
 
 
 class TestMapping(unittest.TestCase):
@@ -172,6 +177,83 @@ class TestMapping(unittest.TestCase):
         self.assertEqual(loaded_mapping.description, original_mapping.description)
         self.assertEqual(loaded_mapping.schemas, original_mapping.schemas)
         self.assertEqual(loaded_mapping.deploy, original_mapping.deploy)
+
+
+def _definition(kind: str, key: str, label: str):
+    if kind == 'tables':
+        return Table(table_name=key, display_name=label)
+    if kind == 'views':
+        return View(view_name=key, display_name=label, select_statement='SELECT 1')
+    if kind == 'triggers':
+        return Trigger(
+            trigger_name=key, display_name=label, table_name='t', timing='BEFORE', event='INSERT', body='SET @a = 1')
+    return Procedure(procedure_name=key, display_name=label, body='BEGIN END')
+
+
+def _schemas(kind: str, definitions: dict[str, list[str]], label: str) -> SchemaManager:
+    """{スキーマ名: [定義名]} から SchemaManager を作る。label は定義の出所の層を表す。"""
+    return SchemaManager(schemas={
+        name: Schema(name=name, **{kind: {key: _definition(kind, key, label) for key in keys}})
+        for name, keys in definitions.items()
+    })
+
+
+class TestMappingBuildSchema(unittest.TestCase):
+    """Test Mapping.build_schema name collision detection"""
+
+    KINDS = ('tables', 'views', 'triggers', 'procedures')
+
+    def _mapping(self, schemas: list[str], name: str = 'base') -> Mapping:
+        return Mapping(folder='.', environ='common', name=name, description='test', schemas=schemas)
+
+    def assert_collision(self, mapping: Mapping, project: SchemaManager, environ: SchemaManager | None):
+        with self.assertRaises(DBGearEntityExistsError) as context:
+            mapping.build_schema(project, environ)
+        message = str(context.exception)
+        self.assertIn("'dup'", message)
+        self.assertIn("schema 'first'", message)
+        self.assertIn("schema 'second'", message)
+
+    def test_collision_between_project_schemas(self):
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                project = _schemas(kind, {'first': ['dup'], 'second': ['dup']}, 'project')
+                self.assert_collision(self._mapping(['first', 'second']), project, None)
+
+    def test_collision_with_environ_only_definition(self):
+        for kind in self.KINDS:
+            for order in (['first', 'second'], ['second', 'first']):
+                with self.subTest(kind=kind, order=order):
+                    project = _schemas(kind, {'first': ['dup']}, 'project')
+                    environ = _schemas(kind, {'second': ['dup']}, 'environ')
+                    self.assert_collision(self._mapping(order), project, environ)
+
+    def test_environ_overrides_same_schema(self):
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                project = _schemas(kind, {'first': ['dup', 'project_only'], 'second': ['other']}, 'project')
+                environ = _schemas(kind, {'first': ['dup', 'environ_only']}, 'environ')
+
+                schema = self._mapping(['first', 'second']).build_schema(project, environ)
+
+                labels = {key: item.display_name for key, item in getattr(schema, f'{kind}_').items()}
+                self.assertEqual(labels, {
+                    'dup': 'environ',
+                    'project_only': 'project',
+                    'environ_only': 'environ',
+                    'other': 'project',
+                })
+
+    def test_same_name_in_separate_mappings_without_environ(self):
+        for kind in self.KINDS:
+            with self.subTest(kind=kind):
+                project = _schemas(kind, {'first': ['dup', 'a'], 'second': ['b'], 'third': ['dup']}, 'project')
+
+                one = self._mapping(['first', 'second'], 'one').build_schema(project, None)
+                two = self._mapping(['third', 'second'], 'two').build_schema(project, None)
+
+                self.assertEqual(set(getattr(one, f'{kind}_')), {'dup', 'a', 'b'})
+                self.assertEqual(set(getattr(two, f'{kind}_')), {'dup', 'b'})
 
 
 if __name__ == "__main__":

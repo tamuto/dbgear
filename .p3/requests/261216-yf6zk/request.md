@@ -1,15 +1,25 @@
 ---
 id: 261216-yf6zk
 title: 生成列のあるテーブルをバックアップから戻せるようにする
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - restore
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/dbio/table.py
+  - packages/dbgear/dbgear/dbio/templates/mysql/__init__.py
+  - packages/dbgear/tests/dbio/test_template_engine.py
+  - packages/dbgear/tests/test_operations_dryrun.py
+workstreams:
+  dbgear:
+    branch: req/261216-yf6zk
+lastPreflight: PF-20270101-220812-b24b
+workStartedAt: 2027-01-01T22:26:23.533Z
+rev: 7
 createdAt: 2026-12-16T01:25:54.537Z
-updatedAt: 2026-12-16T01:25:54.537Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T22:29:47.375Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景

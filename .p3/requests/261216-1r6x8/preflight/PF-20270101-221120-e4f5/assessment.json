@@ -1,0 +1,125 @@
+{
+  "summary": "初期データの各値を全体一致で判定し、挿入列と関数式が同じ連続行だけをまとめる。既存の NOW() と採番順を保ちつつ、通常文字列の誤判定と後続行の値の取り違えを修正できるため、着手を推奨する。",
+  "verdict": "go",
+  "validity": {
+    "score": 96,
+    "reasons": [
+      "先頭行に依存するデータの誤投入を防ぎ、既存の .dat を書き換えずに済む。",
+      "必須列の欠落を検出する従来の目的を保ち、DB に任せられる列だけ省略できる。"
+    ]
+  },
+  "feasibility": {
+    "score": 93,
+    "reasons": [
+      "既存の列属性とテンプレート引数で行ごとの SQL を組み立てられる。",
+      "共通の insert で区間を順次実行でき、呼び出し側の変更は不要と見込む。"
+    ]
+  },
+  "risks": [
+    "正規表現は引数の内容や括弧の対応を検証しない。abc(def) も直接埋め込まれ、信頼できないデータによる SQL インジェクションの危険は残る。",
+    "後続行の実際の投入値が変わり、列や式が交互に変わると実行回数が行数まで増える。",
+    "default_value は空文字も型上は可能だが DDL は空文字では DEFAULT を出さないため、空の定義は既定値なしとして扱う。",
+    "必須列の検査は insert 内であり、apply 全体の DDL 実行前に止まる保証はない。",
+    "バインドのない連続行で行数を取り違えないよう、全列省略と関数のみの両方で確認が必要。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/dbio/table.py",
+    "packages/dbgear/tests",
+    "docs/spec_datamodel.md"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "判定、連続区間の実行、回帰テストと仕様書は同じ投入規則を扱い、単一の PR で検証できる。"
+    ]
+  },
+  "evidence": [
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "README.md",
+      "location": "特徴、166〜167行",
+      "claim": "環境別の初期データと辞書の JSON 変換を扱い、両パッケージに unittest の実行手順がある。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "docs/spec_datamodel.md",
+      "location": "冒頭・フォルダ構成",
+      "claim": "初期データのファイル仕様を説明する追記先。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/dbio/table.py",
+      "location": "42〜81行",
+      "claim": "開き括弧と先頭行で全行の SQL を決定し、生成列を除外して一度コミットする。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/dbio/table.py",
+      "location": "_col_value の前身",
+      "claim": "文字列の場合に関数を埋め込む判定の由来を確認した。",
+      "commit": "9d45a4b"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/dbio/table.py",
+      "location": "_col_value",
+      "claim": "欠落時に NULL を返す処理が ValueError に変更された。必須列では検出を維持する。",
+      "commit": "bacf92a"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/models/column.py",
+      "location": "13〜20行",
+      "claim": "省略判定に使う nullable、default_value、auto_increment がある。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/dbio/templates/mysql/__init__.py",
+      "location": "25〜27、118〜119行",
+      "claim": "既定値は真と評価される文字列の場合に出力し、INSERT は列と値のリストを受け取る。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/dbio/engine.py",
+      "location": "execute",
+      "claim": "通常時は SQLAlchemy の text と params を使い、dryrun は表示だけを行う。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "260〜267、330、428、487〜494行",
+      "claim": "準備済みデータの投入と require が insert を共有し、apply の事前検査後に投入する。"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "dryrun の関連マージ",
+      "claim": "要望261216-8hsvm の T001 では通常実行と dryrun の初期データ投入順の一致を検証している。",
+      "commit": "024ecb6"
+    },
+    {
+      "repo": "dbgear",
+      "kind": "verified",
+      "file": "etc/test2/env1/sample2/main@properties.dat",
+      "location": "2、6行ほか",
+      "claim": "NOW() の利用例があり、etc 配下の .dat 全体で該当行は72行。"
+    },
+    {
+      "kind": "assumed",
+      "claim": "全列省略や関数だけの連続行は既存テンプレートと実行経路で表現できる見込みだが、実 DB での件数は未確認。"
+    }
+  ]
+}

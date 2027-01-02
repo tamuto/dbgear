@@ -1,0 +1,112 @@
+{
+  "summary": "異なるスキーマから同じ種類・同じ名前の定義が集まった場合は、出所を示して対象 mapping の適用を止める。環境による同一スキーマの上書きを維持できるため着手を推奨する。DB 再作成が検証に先行する reset_all も同時に修正する。",
+  "verdict": "go",
+  "validity": {
+    "score": 96,
+    "reasons": [
+      "後勝ちで定義が失われると、テーブル名だけで検索するデータ投入が意図しない定義を参照し得る。",
+      "両スキーマ名と対象名が分かれば設定を修正でき、既存の環境別上書きも維持できる。"
+    ]
+  },
+  "feasibility": {
+    "score": 95,
+    "reasons": [
+      "build_schema は合成前に各定義の出所を識別でき、保存形式や共通の merge の契約を変えずに判定できる。",
+      "apply と require は既に検証が先で、reset_all は呼び出し順の変更で対応できる。"
+    ]
+  },
+  "risks": [
+    "従来の異なるスキーマ間の後勝ちに依存した設定は失敗する。",
+    "要望の変更箇所にはない reset_all は現状では検証前に既存 DB を削除し得るため、順序修正を含める。",
+    "検証は mapping 単位であり、後続の衝突時に先行 mapping の変更は戻らない。",
+    "辞書の上書きを対象とするため、種類をまたぐ同名や DB 側でのみ同一視される表記の衝突は検出しない。",
+    "導入コミットに要望 ID がなく、関連語とコミットで検索した範囲では導入時の p3 要望・タスクを特定できなかった。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/models/mapping.py",
+    "packages/dbgear/dbgear/models/schema.py",
+    "packages/dbgear/dbgear/operations.py",
+    "packages/dbgear/tests"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "衝突検出と DB 変更順の保証は同時に導入する必要があり、回帰テストまで同一 PR で確認できる。"
+    ]
+  },
+  "evidence": [
+    {
+      "repo": "dbgear",
+      "file": "docs/spec_mapping.md",
+      "location": "Mapping クラス図とサンプル",
+      "claim": "schemas はスキーマ名のリストである。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/mapping.py",
+      "location": "Mapping.build_schema 67–74行",
+      "claim": "各スキーマ名についてプロジェクトから環境の順で merge する。",
+      "kind": "verified",
+      "commit": "0ed397b"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/schema.py",
+      "location": "Schema.merge",
+      "claim": "現在は4種類の辞書を個別に更新し、notes を連結する。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/schema.py",
+      "location": "Schema.update の導入差分",
+      "claim": "当初からテーブル・ビュー・トリガーの辞書を更新していた。",
+      "kind": "verified",
+      "commit": "0c6fd84"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "Operation.insert_data 176行",
+      "claim": "テーブル取得には dm.table_name のみを使う。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "apply、Operation.require",
+      "claim": "現行の両経路は対象の変更前に合成する。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/operations.py",
+      "location": "Operation.reset_all、create_database",
+      "claim": "再作成後に合成する順序が導入され、現在も reset_all に残る。",
+      "kind": "verified",
+      "commit": "c5a3bf8"
+    },
+    {
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/models/test_mapping.py",
+      "location": "TestMapping",
+      "claim": "Mapping の unittest がある。",
+      "kind": "verified"
+    },
+    {
+      "repo": "dbgear",
+      "file": "README.md",
+      "location": "パッケージ構成、unittest discover",
+      "claim": "本体と文書プラグインのテスト手順がある。",
+      "kind": "verified"
+    },
+    {
+      "kind": "assumed",
+      "claim": "名前の衝突は、現行の merge で上書きが起きる同一種類内の辞書キーの完全一致と解釈した。"
+    }
+  ]
+}

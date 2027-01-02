@@ -1,0 +1,123 @@
+{
+  "summary": "xlsx の文字列セルで先頭のゼロや小数末尾のゼロが失われるため、特殊値の処理後に行う数値変換を削除する。通常列と入れ子の値に同じ規則を適用でき、回帰テストと合わせて1件で着手可能と判断する。",
+  "verdict": "go",
+  "validity": {
+    "score": 98,
+    "reasons": [
+      "初期データの識別子や電話番号を入力どおりに保つ目的は明確で、xlsx を初期データの入力元とする仕様に沿う。",
+      "文字列と数値の区別を入力セルに委ね、既存の特殊値の規則を維持する。"
+    ]
+  },
+  "feasibility": {
+    "score": 98,
+    "reasons": [
+      "数値・日付・特殊値は数値推定より先に返るため、文字列末尾の変換だけを削除できる。",
+      "既存の unittest 構成で一時ブックを読み戻せる。任意依存の判定はモジュール読み込み前に必要となる。"
+    ]
+  },
+  "risks": [
+    "JSON 内で数値を期待する利用側には型変更が生じる。数値を保持したい場合は元のセルを数値にする必要がある。",
+    "数値セルに表示書式だけで付けた先頭のゼロは対象外で、読み込み後も復元されない。",
+    "数値列への保存結果が変わらないという前提は実DBで未検証。開発環境には xlsx extra が含まれ、通常のテストだけでは未導入時の問題を見落とし得る。"
+  ],
+  "questions": [],
+  "clarifications": [],
+  "areas": [
+    "packages/dbgear/dbgear/models/datasources/xlsxsource.py",
+    "packages/dbgear/tests/models/datasources/test_xlsxsource.py"
+  ],
+  "split": {
+    "decision": "keep",
+    "estimatedTasks": 1,
+    "reasons": [
+      "同一の変換規則と回帰テストを1つのPRで確認でき、独立したリリースや運用変更はない。"
+    ]
+  },
+  "evidence": [
+    {
+      "claim": "xlsx はサポート対象のデータソース。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "docs/spec_datamodel.md",
+      "location": "12、165行"
+    },
+    {
+      "claim": "値を読み、セル変換後に入れ子にする。表示書式は参照しない。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/datasources/xlsxsource.py",
+      "location": "load、_convert_cell_value"
+    },
+    {
+      "claim": "数値推定の起源は旧 Excel インポーター。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear-import/dbgear_import/data/excel.py",
+      "location": "旧版の文字列変換処理",
+      "commit": "0ed397bd"
+    },
+    {
+      "claim": "現行パスへの導入時から文字列を数値化していた。導入元の要望・タスクIDは履歴から特定できなかった。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/datasources/xlsxsource.py",
+      "location": "_convert_cell_value",
+      "commit": "fe840f6"
+    },
+    {
+      "claim": "文字列 None を保持する修正を維持する。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/models/datasources/xlsxsource.py",
+      "location": "_convert_cell_value",
+      "commit": "0e05e61"
+    },
+    {
+      "claim": "ドット区切りの値は型を保って格納される。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/utils/dict_utils.py",
+      "location": "dict_to_nested"
+    },
+    {
+      "claim": "辞書の値は JSON 化され、文字列と数値の違いが残る。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/dbgear/dbio/table.py",
+      "location": "_col_conv"
+    },
+    {
+      "claim": "openpyxl は任意依存。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/pyproject.toml",
+      "location": "xlsx"
+    },
+    {
+      "claim": "要望 261216-d5td5 の uv 移行で開発環境に xlsx を含めた。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "pyproject.toml",
+      "location": "dbgear[xlsx]",
+      "commit": "946b937"
+    },
+    {
+      "claim": "同じ階層で unittest と一時ファイルを使用。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "packages/dbgear/tests/models/datasources/test_yamlsource.py",
+      "location": "TestDataSource.setUp"
+    },
+    {
+      "claim": "本体のテストは unittest discover で実行する。",
+      "kind": "verified",
+      "repo": "dbgear",
+      "file": "README.md",
+      "location": "packages/dbgear のテストコマンド"
+    },
+    {
+      "kind": "assumed",
+      "claim": "通常の数値文字列が MySQL の数値列で従来と同値になる点は要望の前提であり、実DBでは確認していない。"
+    }
+  ]
+}

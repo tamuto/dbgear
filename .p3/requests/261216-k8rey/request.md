@@ -1,15 +1,25 @@
 ---
 id: 261216-k8rey
 title: mapping 内のスキーマ間の名前の衝突をエラーにする
-status: draft
+status: resolved
+milestone: 261231-8prc3
 tags:
   - schema
 areas:
   - packages/dbgear
-rev: 1
+  - packages/dbgear/dbgear/models/mapping.py
+  - packages/dbgear/dbgear/models/schema.py
+  - packages/dbgear/dbgear/operations.py
+  - packages/dbgear/tests
+workstreams:
+  dbgear:
+    branch: req/261216-k8rey-mapping
+lastPreflight: PF-20270101-201631-bae8
+workStartedAt: 2027-01-01T21:33:16.014Z
+rev: 7
 createdAt: 2026-12-16T01:25:53.969Z
-updatedAt: 2026-12-16T01:25:53.969Z
-updatedBy: ai:claude-code
+updatedAt: 2027-01-01T21:37:34.295Z
+updatedBy: ai:antigravity
 ---
 
 ## 背景

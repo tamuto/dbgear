@@ -1,0 +1,17 @@
+{
+ "summary":"単一の中心テーブルから2階層を探索すると、参照先・参照元のどちらでも定義順によって範囲内のテーブルが欠落することを現行関数で再現した。幅優先探索で最短距離順に訪問すれば、CLIや複数中心の仕様を維持して解消できるため、実施を推奨する。",
+ "verdict":"go",
+ "validity":{"score":100,"reasons":["同じ外部キー関係なら定義順にかかわらず同じ範囲を図に含めることは、方向別に階層を指定するCLIの目的に合う。","SVGとdraw.ioの両方で利用者が関連テーブルを見落とす原因を除ける。"]},
+ "feasibility":{"score":98,"reasons":["標準ライブラリのdequeに修飾キーと距離を入れ、追加時に訪問済みとすれば、最短距離で各テーブルを一度だけ登録できる。","呼び出し側は方向ごとに独立した集合を渡し、複数中心では関数を呼ばないため、変更は関数と単体テストに限定できる。"]},
+ "risks":["空の訪問済み集合を新しい集合に置き換えると呼び出し元への更新が失われる。初期要素を経由した探索も避ける必要がある。","参照元の探索は展開ごとに全テーブルを走査するため、欠落が解消され探索対象が増えると処理時間も増え得る。","docs/index.mdの動的ER図はWebエディターの説明で、現行の対象はREADMEと実装が示すCLIのSVG・draw.io出力である。画面操作は評価対象に含めない。"],
+ "questions":[],"clarifications":[],
+ "areas":["packages/dbgear-doc/dbgear_doc/er_diagram.py","packages/dbgear-doc/tests/"],
+ "split":{"decision":"keep","estimatedTasks":1,"reasons":["同じ関数の両方向の修正と再現テストを一つのPRで検証でき、別途リリースする変更がない。"]},
+ "evidence":[
+ {"claim":"動的ER図の記述はWebエディターに属する。","kind":"verified","repo":"dbgear","file":"docs/index.md","location":"Webエディターの進化"},
+ {"claim":"CLIの出力形式と方向別階層指定、unittestとflake8の実行方法を確認した。","kind":"verified","repo":"dbgear","file":"README.md","location":"106〜124行、155〜171行"},
+ {"claim":"現行関数を簡易テーブルで単独実行し、両方向とも階層2でB先行時はA・B・C、C先行時はA・B・C・Dを得た。共有集合が短い経路での再展開を阻む。","kind":"verified","repo":"dbgear","file":"packages/dbgear-doc/dbgear_doc/er_diagram.py","location":"collect_related_tables 20〜78行"},
+ {"claim":"スキーマ修飾キーによる探索と複数中心での展開抑止は同時に導入され、現行にも残る。","kind":"verified","repo":"dbgear","file":"packages/dbgear-doc/dbgear_doc/er_diagram.py","location":"collect_related_tables、218〜247行","commit":"48f8fb0"},
+ {"claim":"既存の順序安定化は収集後の描画順を揃える処理で、集合からの欠落は防げない。","kind":"verified","repo":"dbgear","file":"packages/dbgear-doc/dbgear_doc/er_diagram.py","location":"ordered_table_keysとリレーションのソート","commit":"77dd174"}
+ ]
+}

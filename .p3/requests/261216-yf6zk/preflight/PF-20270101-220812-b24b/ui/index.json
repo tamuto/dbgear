@@ -1,0 +1,6 @@
+{
+  "needed": false,
+  "reason": "CLI 内部の復元 SQL とテストだけが変わり、画面変更はない。",
+  "targets": [],
+  "items": []
+}

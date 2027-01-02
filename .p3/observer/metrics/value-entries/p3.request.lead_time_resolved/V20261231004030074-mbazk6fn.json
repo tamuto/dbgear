@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "key": "p3.request.lead_time_resolved",
+  "value": {
+    "id": "V20261231004030074-mbazk6fn",
+    "at": "2026-12-31T00:40:30.073Z",
+    "value": 0.14,
+    "target": "261231-ye1nj",
+    "milestone": "261231-8prc3",
+    "by": "ai:antigravity",
+    "recordedAt": "2026-12-31T00:40:30.075Z"
+  }
+}
